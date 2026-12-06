@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { initFromApi } from '../src/init.js';
 import { TEMPLATES, render, scaffold, templatesRoot, validateName } from '../src/scaffold.js';
 
 const dirs: string[] = [];
@@ -71,4 +72,38 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     run('test');
     run('run', 'lint');
   });
+
+  it.each(['http', 'lambda'])(
+    '%s template builds with generated API tools',
+    { timeout: 300_000 },
+    async (template) => {
+      const dir = tmp('e2e-api');
+      scaffold({ targetDir: dir, name: 'e2e-api', template });
+      const spec = path.join(tmp(), 'spec.json');
+      fs.writeFileSync(
+        spec,
+        JSON.stringify({
+          openapi: '3.0.0',
+          info: { title: 'T' },
+          servers: [{ url: 'https://api.example.com' }],
+          paths: {
+            '/items/{id}': {
+              get: {
+                operationId: 'getItem',
+                summary: 'Get',
+                parameters: [
+                  { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+                ],
+              },
+            },
+          },
+        }),
+      );
+      await initFromApi({ dir, source: spec });
+      const run = (...a: string[]) => execFileSync('npm', a, { cwd: dir, stdio: 'inherit' });
+      run('install');
+      run('run', 'build');
+      run('test');
+    },
+  );
 });
