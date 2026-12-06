@@ -33,16 +33,14 @@ This runs `npx rollcage-init` in the new project (new files only, pinned to a co
 
 ## Develop
 
-```bash
-pnpm install
-pnpm check && pnpm build && pnpm test
-KEYSTONE_E2E=1 pnpm test   # also scaffolds, installs, builds and tests a generated project
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the end-to-end test.
 
-## Workflow
-
-Gitflow: `main` holds releases, `develop` is integration, work happens on `feature/*` branches merged with `--no-ff`. Commits follow [Conventional Commits](https://www.conventionalcommits.org).
+## Releases
 
 To release, push a `vX.Y.Z` tag on `main` (see `.github/workflows/release.yml`; needs the `NPM_TOKEN` secret).
+
+## Contributing
+
+Gitflow and Conventional Commits; see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md). Release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 MIT licensed.

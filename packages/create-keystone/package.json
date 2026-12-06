@@ -2,6 +2,16 @@
   "name": "create-keystone",
   "version": "0.1.0",
   "description": "Scaffold a production-minded MCP server in one command.",
+  "homepage": "https://github.com/frankTurtle/keystone#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frankTurtle/keystone.git",
+    "directory": "packages/create-keystone"
+  },
+  "bugs": {
+    "url": "https://github.com/frankTurtle/keystone/issues"
+  },
+  "author": "frankTurtle (https://github.com/frankTurtle)",
   "type": "module",
   "bin": {
     "create-keystone": "dist/cli.js"
@@ -13,6 +23,7 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "mcp-server",
     "scaffold",
     "create",
     "typescript"
@@ -24,7 +35,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "node -e \"for (const f of ['README.md','LICENSE']) require('node:fs').copyFileSync('../../'+f, f)\""
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0"
@@ -32,5 +44,9 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
