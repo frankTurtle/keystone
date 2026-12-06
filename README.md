@@ -15,6 +15,16 @@ Generated servers include example tools, a resource and a prompt, tests that tal
 
 Status: early development (`create-keystone` v0.1, stdio template). Planned: streamable HTTP with bring-your-own-auth (OIDC/JWT, introspection, API key), an AWS Lambda + Terraform deploy add-on, and API-aware setup that analyzes an OpenAPI/GraphQL API and suggests which endpoints to expose as tools.
 
+## Guardrails (Rollcage)
+
+Keystone integrates [Rollcage](https://github.com/frankTurtle/rollcage), the AI DevSecOps guardrails library: a PR risk gate, enforced rules for AI coding agents, a secrets guard, DORA metrics and SBOM/CVE triage. This repo uses it, and new projects can opt in:
+
+```bash
+npm create keystone@latest my-server -- --guardrails --owner <github-login>
+```
+
+This runs `npx rollcage-init` in the new project (new files only, pinned to a commit SHA). Review the output and open a pull request as the Rollcage setup guide describes.
+
 ## Develop
 
 ```bash

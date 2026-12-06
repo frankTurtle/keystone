@@ -19,7 +19,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const templatesRoot = path.resolve(here, '..', 'templates');
 
 /** npm doesn't publish dotfiles reliably, so templates store them with a leading underscore. */
-const RENAMES: Record<string, string> = { _gitignore: '.gitignore' };
+const RENAMES: Record<string, string> = {
+  _gitignore: '.gitignore',
+  _prettierignore: '.prettierignore',
+};
 
 export function validateName(name: string): string | undefined {
   if (!/^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/.test(name)) {
