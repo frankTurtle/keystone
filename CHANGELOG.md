@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `lambda` template: the MCP server on AWS Lambda behind a Function URL, with Terraform and an optional Cognito test pool.
+
 ## [0.1.1] - 2026-12-06
 
 ### Changed
