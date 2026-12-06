@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { render, scaffold, validateName } from '../src/scaffold.js';
+
+const dirs: string[] = [];
+/** A fresh temp dir (or a not-yet-created child of one), removed after each test. */
+function tmp(child = ''): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ks-'));
+  dirs.push(root);
+  return path.join(root, child);
+}
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+
+describe('helpers', () => {
+  it('renders tokens', () => {
+    expect(render('hi {{name}} {{x}}', { name: 'a' })).toBe('hi a {{x}}');
+  });
+  it('validates names', () => {
+    expect(validateName('my-server')).toBeUndefined();
+    expect(validateName('My Server')).toBeDefined();
+  });
+});
+
+describe('scaffold', () => {
+  it('writes the basic template with substitutions and a .gitignore', () => {
+    const dir = tmp('demo-server');
+    scaffold({ targetDir: dir, name: 'demo-server' });
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    expect(pkg.name).toBe('demo-server');
+    expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '_gitignore'))).toBe(false);
+  });
+  it('rejects unknown templates', () => {
+    expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
+  });
+  it('refuses a non-empty directory', () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'x'), '');
+    expect(() => scaffold({ targetDir: dir, name: 'demo' })).toThrow(/not empty/);
+  });
+});
+
+// Slow end-to-end check: generated project installs, builds and passes its own tests.
+describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
+  it('generated project builds and tests', { timeout: 300_000 }, () => {
+    const dir = tmp('e2e-server');
+    scaffold({ targetDir: dir, name: 'e2e-server' });
+    const run = (...a: string[]) => execFileSync('npm', a, { cwd: dir, stdio: 'inherit' });
+    run('install');
+    run('run', 'build');
+    run('test');
+    run('run', 'lint');
+  });
+});
