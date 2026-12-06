@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { TEMPLATES, render, scaffold, validateName } from '../src/scaffold.js';
+import { TEMPLATES, render, scaffold, templatesRoot, validateName } from '../src/scaffold.js';
 
 const dirs: string[] = [];
 /** A fresh temp dir (or a not-yet-created child of one), removed after each test. */
@@ -41,6 +41,14 @@ describe('scaffold', () => {
       scaffold({ targetDir: dir, name: 'demo', template });
       expect(fs.existsSync(path.join(dir, 'package.json'))).toBe(true);
     }
+  });
+  it('lambda infra grants both permissions a public Function URL needs', () => {
+    const main = fs.readFileSync(path.join(templatesRoot, 'lambda', 'infra', 'main.tf'), 'utf8');
+    // Without both statements AWS answers 403 before the function runs; only a real deploy shows it.
+    expect(main).toContain('"lambda:InvokeFunctionUrl"');
+    expect(main).toContain('function_url_auth_type = "NONE"');
+    expect(main).toContain('"lambda:InvokeFunction"');
+    expect(main).toContain('invoked_via_function_url = true');
   });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);

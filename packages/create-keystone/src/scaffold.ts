@@ -16,7 +16,7 @@ export interface ScaffoldOptions {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const templatesRoot = path.resolve(here, '..', 'templates');
+export const templatesRoot = path.resolve(here, '..', 'templates');
 
 /** npm doesn't publish dotfiles reliably, so templates store them with a leading underscore. */
 const RENAMES: Record<string, string> = {

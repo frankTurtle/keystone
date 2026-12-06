@@ -64,10 +64,31 @@ resource "aws_lambda_function" "mcp" {
   depends_on = [aws_cloudwatch_log_group.mcp, aws_iam_role_policy.logs]
 }
 
+# AWS requires both statements for a public (NONE) Function URL; without them every call is a 403
+# before our code runs.
+resource "aws_lambda_permission" "url" {
+  statement_id           = "FunctionURLAllowPublicAccess"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.mcp.function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+resource "aws_lambda_permission" "invoke" {
+  statement_id             = "FunctionURLInvokeAllowPublicAccess"
+  action                   = "lambda:InvokeFunction"
+  function_name            = aws_lambda_function.mcp.function_name
+  principal                = "*"
+  invoked_via_function_url = true
+}
+
 # Authentication happens inside the function (api key or OIDC), so the URL itself is open.
 resource "aws_lambda_function_url" "mcp" {
   function_name      = aws_lambda_function.mcp.function_name
   authorization_type = "NONE"
+
+  # So the URL is never live without its permissions.
+  depends_on = [aws_lambda_permission.url, aws_lambda_permission.invoke]
 }
 
 resource "aws_budgets_budget" "monthly" {
