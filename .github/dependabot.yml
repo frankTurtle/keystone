@@ -22,6 +22,11 @@ updates:
       interval: weekly
     commit-message:
       prefix: 'chore(deps)'
+    # Major bumps (eslint, TypeScript, @types/node) change what generated projects build with,
+    # so all majors are reviewed by hand, not by bot PRs. Revisit them periodically.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         update-types: [minor, patch]
