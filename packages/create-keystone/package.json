@@ -1,0 +1,36 @@
+{
+  "name": "create-keystone",
+  "version": "0.1.0",
+  "description": "Scaffold a production-minded MCP server in one command.",
+  "type": "module",
+  "bin": {
+    "create-keystone": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "scaffold",
+    "create",
+    "typescript"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "vitest": "^5.1.2"
+  }
+}
