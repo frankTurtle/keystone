@@ -19,7 +19,7 @@ Templates: `basic` (stdio, for local clients like Claude Desktop and Claude Code
 npm create keystone@latest my-server -- --template http
 ```
 
-Status: early development (`create-keystone` v0.1, unreleased). Planned: and API-aware setup that analyzes an OpenAPI/GraphQL API and suggests which endpoints to expose as tools.
+Status: early development (`create-keystone` v0.1, unreleased). Planned: API-aware setup that analyzes an OpenAPI/GraphQL API and suggests which endpoints to expose as tools.
 
 ## Guardrails (Rollcage)
 
