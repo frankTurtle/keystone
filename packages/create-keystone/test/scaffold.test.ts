@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { render, scaffold, validateName } from '../src/scaffold.js';
+import { TEMPLATES, render, scaffold, validateName } from '../src/scaffold.js';
 
 const dirs: string[] = [];
 /** A fresh temp dir (or a not-yet-created child of one), removed after each test. */
@@ -35,6 +35,13 @@ describe('scaffold', () => {
     expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
     expect(fs.existsSync(path.join(dir, '_gitignore'))).toBe(false);
   });
+  it('scaffolds every template with a package.json', () => {
+    for (const template of TEMPLATES) {
+      const dir = tmp('t');
+      scaffold({ targetDir: dir, name: 'demo', template });
+      expect(fs.existsSync(path.join(dir, 'package.json'))).toBe(true);
+    }
+  });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
   });
@@ -47,9 +54,9 @@ describe('scaffold', () => {
 
 // Slow end-to-end check: generated project installs, builds and passes its own tests.
 describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
-  it('generated project builds and tests', { timeout: 300_000 }, () => {
+  it.each(TEMPLATES)('%s template builds and tests', { timeout: 300_000 }, (template) => {
     const dir = tmp('e2e-server');
-    scaffold({ targetDir: dir, name: 'e2e-server' });
+    scaffold({ targetDir: dir, name: 'e2e-server', template });
     const run = (...a: string[]) => execFileSync('npm', a, { cwd: dir, stdio: 'inherit' });
     run('install');
     run('run', 'build');
