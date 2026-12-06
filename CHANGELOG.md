@@ -4,6 +4,15 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
+### Changed
+
+- Releases publish through npm trusted publishing with staged approval, no stored token.
+- The npm package now ships its README, LICENSE and repository metadata.
+
+## [0.1.0]
+
 ### Added
 
 - `basic` template: stdio MCP server with example tools, a resource and a prompt, tested through a real MCP client.

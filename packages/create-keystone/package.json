@@ -1,6 +1,6 @@
 {
   "name": "create-keystone",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scaffold a production-minded MCP server in one command.",
   "homepage": "https://github.com/frankTurtle/keystone#readme",
   "repository": {

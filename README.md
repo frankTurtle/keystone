@@ -37,7 +37,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the end-to-end test
 
 ## Releases
 
-To release, push a `vX.Y.Z` tag on `main` (see `.github/workflows/release.yml`; needs the `NPM_TOKEN` secret).
+To release, push a `vX.Y.Z` tag on `main` (see `.github/workflows/release.yml`; publishes through npm trusted publishing: after the workflow stages the version, approve it on npmjs.com; the trusted publisher must be set up for this repo and `release.yml` in the package's npm settings).
 
 ## Contributing
 
