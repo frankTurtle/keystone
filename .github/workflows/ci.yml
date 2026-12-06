@@ -2,19 +2,17 @@ name: CI
 on:
   push: { branches: [main, develop] }
   pull_request:
+  workflow_call:
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
+      - uses: ./.github/actions/setup
+      - run: pnpm check
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -22,22 +20,9 @@ jobs:
         node: [20, 22]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10 }
-      - uses: actions/setup-node@v4
-        with: { node-version: '${{ matrix.node }}', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
+        with: { node-version: '${{ matrix.node }}' }
       - run: pnpm build
+      # The slow scaffold-install-build check runs once, on the newest Node.
       - run: pnpm test
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm test
-        env: { KEYSTONE_E2E: '1' }
+        env: { KEYSTONE_E2E: "${{ matrix.node == 22 && '1' || '' }}" }
