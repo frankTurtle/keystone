@@ -1,0 +1,17 @@
+# Piece 02: fail the build if the policy file or guardrail settings are removed or weakened.
+name: agent-policy
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: frankTurtle/rollcage/pieces/02-agent-policy@c60b197d05371d3e81a52d0f18807bbf1d769200 # v0.6.1
