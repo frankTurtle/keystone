@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const TEMPLATES = ['basic', 'http'];
+export const TEMPLATES = ['basic', 'http', 'lambda'];
 export const DEFAULT_TEMPLATE = 'basic';
 export const DEFAULT_DESCRIPTION = 'An MCP server.';
 
