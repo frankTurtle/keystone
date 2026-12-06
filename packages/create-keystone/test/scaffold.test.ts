@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { initFromApi } from '../src/init.js';
+import { TEMPLATES, render, scaffold, templatesRoot, validateName } from '../src/scaffold.js';
+
+const dirs: string[] = [];
+/** A fresh temp dir (or a not-yet-created child of one), removed after each test. */
+function tmp(child = ''): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ks-'));
+  dirs.push(root);
+  return path.join(root, child);
+}
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+
+describe('helpers', () => {
+  it('renders tokens', () => {
+    expect(render('hi {{name}} {{x}}', { name: 'a' })).toBe('hi a {{x}}');
+  });
+  it('validates names', () => {
+    expect(validateName('my-server')).toBeUndefined();
+    expect(validateName('My Server')).toBeDefined();
+  });
+});
+
+describe('scaffold', () => {
+  it('writes the basic template with substitutions and a .gitignore', () => {
+    const dir = tmp('demo-server');
+    scaffold({ targetDir: dir, name: 'demo-server' });
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    expect(pkg.name).toBe('demo-server');
+    expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '_gitignore'))).toBe(false);
+  });
+  it('scaffolds every template with a package.json', () => {
+    for (const template of TEMPLATES) {
+      const dir = tmp('t');
+      scaffold({ targetDir: dir, name: 'demo', template });
+      expect(fs.existsSync(path.join(dir, 'package.json'))).toBe(true);
+    }
+  });
+  it('lambda infra grants both permissions a public Function URL needs', () => {
+    const main = fs.readFileSync(path.join(templatesRoot, 'lambda', 'infra', 'main.tf'), 'utf8');
+    // Without both statements AWS answers 403 before the function runs; only a real deploy shows it.
+    expect(main).toContain('"lambda:InvokeFunctionUrl"');
+    expect(main).toContain('function_url_auth_type = "NONE"');
+    expect(main).toContain('"lambda:InvokeFunction"');
+    expect(main).toContain('invoked_via_function_url = true');
+  });
+  it('lambda infra pins an aws provider that supports invoked_via_function_url', () => {
+    const versions = fs.readFileSync(
+      path.join(templatesRoot, 'lambda', 'infra', 'versions.tf'),
+      'utf8',
+    );
+    // The argument first shipped in hashicorp/aws 6.28.0; 5.x rejects it at validate time.
+    const [, major, minor] = /hashicorp\/aws",\s*version = "~> (\d+)\.(\d+)"/.exec(versions) ?? [];
+    expect(Number(major) * 1000 + Number(minor)).toBeGreaterThanOrEqual(6028);
+  });
+  it('rejects unknown templates', () => {
+    expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
+  });
+  it('refuses a non-empty directory', () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'x'), '');
+    expect(() => scaffold({ targetDir: dir, name: 'demo' })).toThrow(/not empty/);
+  });
+});
+
+// Slow end-to-end check: generated project installs, builds and passes its own tests.
+describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
+  it.each(TEMPLATES)('%s template builds and tests', { timeout: 300_000 }, (template) => {
+    const dir = tmp('e2e-server');
+    scaffold({ targetDir: dir, name: 'e2e-server', template });
+    const run = (...a: string[]) => execFileSync('npm', a, { cwd: dir, stdio: 'inherit' });
+    run('install');
+    run('run', 'build');
+    run('test');
+    run('run', 'lint');
+  });
+
+  it.each(['http', 'lambda'])(
+    '%s template builds with generated API tools',
+    { timeout: 300_000 },
+    async (template) => {
+      const dir = tmp('e2e-api');
+      scaffold({ targetDir: dir, name: 'e2e-api', template });
+      const spec = path.join(tmp(), 'spec.json');
+      fs.writeFileSync(
+        spec,
+        JSON.stringify({
+          openapi: '3.0.0',
+          info: { title: 'T' },
+          servers: [{ url: 'https://api.example.com' }],
+          paths: {
+            '/items/{id}': {
+              get: {
+                operationId: 'getItem',
+                summary: 'Get',
+                parameters: [
+                  { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+                ],
+              },
+            },
+          },
+        }),
+      );
+      await initFromApi({ dir, source: spec });
+      const run = (...a: string[]) => execFileSync('npm', a, { cwd: dir, stdio: 'inherit' });
+      run('install');
+      run('run', 'build');
+      run('test');
+    },
+  );
+});

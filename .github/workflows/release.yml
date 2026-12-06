@@ -1,0 +1,31 @@
+# Release: push a vX.Y.Z tag on a commit that is on main. Stages the package on npm through trusted
+# publishing (OIDC, no stored token); approve the staged version on npmjs.com with 2FA to release it.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Verify tag is on main and matches the package version
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Tag is not on main"; exit 1; }
+          version=$(node -p "require('./packages/create-keystone/package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME != v$version"; exit 1; }
+      - uses: ./.github/actions/setup
+        with: { node-version: '24' }
+      - run: npm install -g npm@11
+      - run: pnpm build
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: npm stage publish --provenance --access public
+        working-directory: packages/create-keystone

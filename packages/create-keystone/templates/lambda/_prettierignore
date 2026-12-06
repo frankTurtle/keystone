@@ -1,0 +1,5 @@
+dist
+dist-lambda
+infra/.terraform
+node_modules
+.claude
