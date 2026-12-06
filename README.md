@@ -13,13 +13,13 @@ npm create keystone@latest my-mcp-server
 
 Generated servers include example tools, a resource and a prompt, tests that talk to them through a real MCP client, ESLint + Prettier + strict TypeScript, and connect snippets for Claude Code and Claude Desktop.
 
-Templates: `basic` (stdio, for local clients like Claude Desktop and Claude Code) and `http` (stateless streamable HTTP with bring-your-own-auth: none, API key, or any OIDC/JWT issuer such as Cognito, Auth0, Okta or Entra, plus a one-method interface for your own).
+Templates: `basic` (stdio, for local clients like Claude Desktop and Claude Code), `lambda` (the same server on AWS Lambda behind a Function URL, with Terraform and an optional Cognito test pool) and `http` (stateless streamable HTTP with bring-your-own-auth: none, API key, or any OIDC/JWT issuer such as Cognito, Auth0, Okta or Entra, plus a one-method interface for your own).
 
 ```bash
 npm create keystone@latest my-server -- --template http
 ```
 
-Status: early development (`create-keystone` v0.1, unreleased). Planned: an AWS Lambda + Terraform deploy add-on, and API-aware setup that analyzes an OpenAPI/GraphQL API and suggests which endpoints to expose as tools.
+Status: early development (`create-keystone` v0.1, unreleased). Planned: and API-aware setup that analyzes an OpenAPI/GraphQL API and suggests which endpoints to expose as tools.
 
 ## Guardrails (Rollcage)
 
