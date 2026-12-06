@@ -2,6 +2,16 @@
   "name": "create-keystone",
   "version": "0.1.0",
   "description": "Scaffold a production-minded MCP server in one command.",
+  "homepage": "https://github.com/frankTurtle/keystone#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frankTurtle/keystone.git",
+    "directory": "packages/create-keystone"
+  },
+  "bugs": {
+    "url": "https://github.com/frankTurtle/keystone/issues"
+  },
+  "author": "frankTurtle (https://github.com/frankTurtle)",
   "type": "module",
   "bin": {
     "create-keystone": "dist/cli.js"
@@ -13,6 +23,7 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "mcp-server",
     "scaffold",
     "create",
     "typescript"

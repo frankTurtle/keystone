@@ -8,3 +8,20 @@ updates:
       - /.github/actions/setup
     schedule:
       interval: weekly
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /packages/create-keystone/templates/basic
+      - /packages/create-keystone/templates/http
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      npm:
+        update-types: [minor, patch]
