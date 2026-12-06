@@ -11,6 +11,9 @@ import {
   validateName,
 } from './scaffold.js';
 
+// Pinned so scaffolding is reproducible and matches Rollcage's SHA-pinned output.
+const ROLLCAGE_INIT = 'rollcage-init@0.6.1';
+
 const HELP = `create-keystone: scaffold an MCP server
 
 Usage: npm create keystone@latest [dir] [options]
@@ -20,6 +23,8 @@ Options:
   -d, --description <s>   Package description
       --no-install        Skip dependency install
       --no-git            Skip git init
+      --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
+      --owner <login>     GitHub owner for the new repo (used by --guardrails)
   -y, --yes               Accept defaults, no prompts
   -h, --help              Show this help
 `;
@@ -47,6 +52,8 @@ async function main() {
       description: { type: 'string', short: 'd' },
       'no-install': { type: 'boolean' },
       'no-git': { type: 'boolean' },
+      guardrails: { type: 'boolean' },
+      owner: { type: 'string' },
       yes: { type: 'boolean', short: 'y' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -54,6 +61,10 @@ async function main() {
   if (values.help) {
     console.log(HELP);
     return;
+  }
+  if (values.guardrails && !values.owner) {
+    console.error('--guardrails requires --owner <github-login>.');
+    process.exit(1);
   }
 
   const interactive = !values.yes && process.stdin.isTTY;
@@ -86,6 +97,10 @@ async function main() {
   if (!values['no-install']) {
     console.log('Installing dependencies...');
     run('npm', ['install'], dir, 'inherit');
+  }
+
+  if (values.guardrails) {
+    run('npx', ['-y', ROLLCAGE_INIT, '--owner', values.owner!, '--repo', name], dir, 'inherit');
   }
 
   const msg = `Created ${name}. Next:\n  cd ${dir}\n  npm run build && npm test\n  npm run inspect   # try it in MCP Inspector`;
