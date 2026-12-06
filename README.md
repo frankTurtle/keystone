@@ -31,7 +31,7 @@ npx create-keystone init --from ./schema.graphql --max 10
 
 `--from` takes a URL (common spec paths and GraphQL introspection are probed) or a local OpenAPI JSON/YAML, introspection JSON or SDL file. Read-only operations are suggested first; use `--include-writes` to also consider endpoints that change data. In a terminal you pick from the suggestions, otherwise (`-y`) all are accepted. It writes `src/api-tools.ts` and `keystone.config.json`; set `API_BASE_URL` and `API_TOKEN` (sent as a Bearer token) when running the server. Spec text is only ever embedded as string literals.
 
-Status: early development (`create-keystone` v0.1).
+Status: early development (`create-keystone` v0.2).
 
 ## Guardrails (Rollcage)
 
