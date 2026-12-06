@@ -27,3 +27,7 @@ Requires pnpm and the Node version in `package.json` `engines`.
 - Security issues: follow [SECURITY.md](SECURITY.md). Do not open a public issue.
 
 By contributing you agree your work is licensed under the MIT license and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Releases
+
+To release, push a `vX.Y.Z` tag on `main` (see `.github/workflows/release.yml`). It publishes through npm trusted publishing: after the workflow stages the version, approve it on npmjs.com. The trusted publisher must be set up for this repo and `release.yml` in the package's npm settings.

@@ -2,57 +2,74 @@
 
 [![CI](https://github.com/frankTurtle/keystone/actions/workflows/ci.yml/badge.svg)](https://github.com/frankTurtle/keystone/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/create-keystone.svg)](https://www.npmjs.com/package/create-keystone)
-[![GitHub release](https://img.shields.io/github/v/release/frankTurtle/keystone)](https://github.com/frankTurtle/keystone/releases)
 [![license](https://img.shields.io/github/license/frankTurtle/keystone.svg)](LICENSE)
 
-Scaffold a production-minded [MCP](https://modelcontextprotocol.io) server in one command.
+Make a working [MCP](https://modelcontextprotocol.io) server with one command.
+
+## What's an MCP server?
+
+AI apps like Claude can't see your data or call your code on their own. An MCP server is a small program that gives them tools to do it: look something up, call an API, run a task. Keystone writes that program for you, so you start with something that already works instead of a blank folder.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+**1. Create your server**
 
 ```bash
-npm create keystone@latest my-mcp-server
+npm create keystone@latest my-server
 ```
 
-Generated servers include example tools, a resource and a prompt, tests that talk to them through a real MCP client, ESLint + Prettier + strict TypeScript, and connect snippets for Claude Code and Claude Desktop.
+**2. Build it**
 
-Templates: `basic` (stdio, for local clients like Claude Desktop and Claude Code), `lambda` (the same server on AWS Lambda behind a Function URL, with Terraform and an optional Cognito test pool) and `http` (stateless streamable HTTP with bring-your-own-auth: none, API key, or any OIDC/JWT issuer such as Cognito, Auth0, Okta or Entra, plus a one-method interface for your own).
+```bash
+cd my-server
+npm run build
+```
+
+Dependencies are installed for you. `npm test` runs the included tests if you want to check it.
+
+**3. Connect it to Claude Code**
+
+```bash
+claude mcp add my-server -- node "$(pwd)/dist/index.js"
+```
+
+Using Claude Desktop instead? The new project's README has the config to paste.
+
+That's it. Your server has a few example tools you can edit in `src/server.ts`.
+
+## Pick a template
+
+Add `--template <name>` to the create command.
+
+| Template | Use it when |
+| --- | --- |
+| `basic` (default) | You want to run it on your own machine with Claude Desktop or Claude Code. |
+| `http` | You want to host it as a web service. Supports no auth, an API key, or any OIDC/JWT login (Cognito, Auth0, Okta, Entra), or your own. |
+| `lambda` | You want it on AWS Lambda. Includes Terraform. Experimental. |
 
 ```bash
 npm create keystone@latest my-server -- --template http
 ```
 
-## API-aware setup
+## Already have an API?
 
-Point `init` at an existing API and Keystone works out whether it is REST (OpenAPI/Swagger) or GraphQL, ranks the operations worth exposing, and generates the tools.
+Inside an `http` or `lambda` project, point Keystone at your API's spec and it suggests which endpoints to turn into tools. It works with REST (OpenAPI/Swagger) and GraphQL.
 
 ```bash
-cd my-server   # an http or lambda project
 npx create-keystone init --from https://api.example.com/openapi.json
-npx create-keystone init --from ./schema.graphql --max 10
 ```
 
-`--from` takes a URL (common spec paths and GraphQL introspection are probed) or a local OpenAPI JSON/YAML, introspection JSON or SDL file. Read-only operations are suggested first; use `--include-writes` to also consider endpoints that change data. In a terminal you pick from the suggestions, otherwise (`-y`) all are accepted. It writes `src/api-tools.ts` and `keystone.config.json`; set `API_BASE_URL` and `API_TOKEN` (sent as a Bearer token) when running the server. Spec text is only ever embedded as string literals.
+`--from` takes a URL or a local file. Only read-only endpoints are suggested unless you add `--include-writes`. Set `API_BASE_URL` and `API_TOKEN` when you run the server.
 
-Status: early development (`create-keystone` v0.2).
+## Extras
 
-## Guardrails (Rollcage)
-
-Keystone integrates [Rollcage](https://github.com/frankTurtle/rollcage), the AI DevSecOps guardrails library: a PR risk gate, enforced rules for AI coding agents, a secrets guard, DORA metrics and SBOM/CVE triage. This repo uses it, and new projects can opt in:
-
-```bash
-npm create keystone@latest my-server -- --guardrails --owner <github-login>
-```
-
-This runs `npx rollcage-init` in the new project (new files only, pinned to a commit SHA). Review the output and open a pull request as the Rollcage setup guide describes.
-
-## Develop
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the end-to-end test.
-
-## Releases
-
-To release, push a `vX.Y.Z` tag on `main` (see `.github/workflows/release.yml`; publishes through npm trusted publishing: after the workflow stages the version, approve it on npmjs.com; the trusted publisher must be set up for this repo and `release.yml` in the package's npm settings).
+- **Guardrails:** add `--guardrails --owner <github-login>` to set up [Rollcage](https://github.com/frankTurtle/rollcage) (PR risk checks, secrets guard, and rules for AI coding agents).
+- **What you get:** TypeScript, ESLint, Prettier, and tests that call your server through a real MCP client.
 
 ## Contributing
 
-Gitflow and Conventional Commits; see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md). Release notes live in [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Also: [Code of Conduct](CODE_OF_CONDUCT.md), [Security](SECURITY.md), [Changelog](CHANGELOG.md).
 
 MIT licensed.
