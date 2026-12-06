@@ -4,7 +4,12 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-06
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- `create-keystone init --from <url|file>`: API-aware setup for OpenAPI/Swagger and GraphQL. It detects the API type, ranks operations (read-only first, writes opt-in with `--include-writes`) and generates `src/api-tools.ts` and `keystone.config.json`.
+- `lambda` template (experimental): the MCP server on AWS Lambda behind a Function URL, with Terraform and an optional Cognito test pool. Applied and permission-checked on AWS, not yet verified end to end over HTTP.
 
 ### Changed
 
