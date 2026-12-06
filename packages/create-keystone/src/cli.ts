@@ -10,6 +10,8 @@ import {
   scaffold,
   validateName,
 } from './scaffold.js';
+import { initFromApi } from './init.js';
+import { DEFAULT_MAX_TOOLS } from './api/select.js';
 
 // Pinned so scaffolding is reproducible and matches Rollcage's SHA-pinned output.
 const ROLLCAGE_INIT = 'rollcage-init@0.6.1';
@@ -17,6 +19,7 @@ const ROLLCAGE_INIT = 'rollcage-init@0.6.1';
 const HELP = `create-keystone: scaffold an MCP server
 
 Usage: npm create keystone@latest [dir] [options]
+       create-keystone init --from <openapi|graphql url or file> [dir] [options]
 
 Options:
   -t, --template <name>   Template (${TEMPLATES.join(', ')})
@@ -27,16 +30,21 @@ Options:
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
   -y, --yes               Accept defaults, no prompts
   -h, --help              Show this help
+
+init options:
+      --from <source>     OpenAPI/GraphQL URL or file; suggests tools and writes src/api-tools.ts
+      --max <n>           Max suggested tools (default ${DEFAULT_MAX_TOOLS})
+      --include-writes    Also suggest endpoints that change data
 `;
 
 /** Await a clack prompt; exit cleanly if the user cancels. */
-async function ask(prompt: Promise<string | symbol>): Promise<string> {
+async function ask<T>(prompt: Promise<T>): Promise<Exclude<T, symbol>> {
   const answer = await prompt;
   if (p.isCancel(answer)) {
     p.cancel('Cancelled.');
     process.exit(0);
   }
-  return answer as string;
+  return answer as Exclude<T, symbol>;
 }
 
 function run(cmd: string, args: string[], cwd: string, stdio: 'inherit' | 'ignore') {
@@ -54,6 +62,9 @@ async function main() {
       'no-git': { type: 'boolean' },
       guardrails: { type: 'boolean' },
       owner: { type: 'string' },
+      from: { type: 'string' },
+      max: { type: 'string' },
+      'include-writes': { type: 'boolean' },
       yes: { type: 'boolean', short: 'y' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -68,6 +79,49 @@ async function main() {
   }
 
   const interactive = !values.yes && process.stdin.isTTY;
+
+  if (positionals[0] === 'init') {
+    if (!values.from) {
+      console.error('init requires --from <openapi|graphql url or file>.');
+      process.exit(1);
+    }
+    const max = values.max === undefined ? undefined : Number(values.max);
+    if (max !== undefined && !(Number.isInteger(max) && max > 0)) {
+      console.error('--max must be a positive integer.');
+      process.exit(1);
+    }
+    const { analysis, picked } = await initFromApi({
+      dir: positionals[1] ?? '.',
+      source: values.from,
+      max,
+      includeWrites: values['include-writes'],
+      choose: interactive
+        ? async (a, suggested) => {
+            p.intro(
+              `Found a ${a.kind.toUpperCase()} API: ${a.title} (${a.candidates.length} operations)`,
+            );
+            const chosen = await ask(
+              p.multiselect({
+                message: 'Which should become MCP tools?',
+                options: suggested.map((c) => ({
+                  value: c.name,
+                  label: c.name,
+                  hint: `${c.readOnly ? 'read' : 'WRITE'} · ${c.description.slice(0, 60)}`,
+                })),
+                initialValues: suggested.filter((c) => c.readOnly).map((c) => c.name),
+                required: true,
+              }),
+            );
+            return suggested.filter((c) => chosen.includes(c.name));
+          }
+        : undefined,
+    });
+    console.log(
+      `Wrote ${picked.length} tool(s) from the ${analysis.kind} API to src/api-tools.ts. ` +
+        `Set API_BASE_URL${analysis.baseUrl ? '' : ' (not found in the spec)'} and API_TOKEN, then build.`,
+    );
+    return;
+  }
   let dir = positionals[0];
   let description = values.description;
 

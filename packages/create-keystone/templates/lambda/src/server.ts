@@ -1,5 +1,6 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { registerApiTools } from './api-tools.js';
 
 /**
  * Build the server. Transport-agnostic: app.ts attaches streamable HTTP.
@@ -63,6 +64,8 @@ export function createServer(): McpServer {
       messages: [{ role: 'user', content: { type: 'text', text: `Summarize this:\n\n${text}` } }],
     }),
   );
+
+  registerApiTools(server);
 
   return server;
 }
