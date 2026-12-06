@@ -27,8 +27,10 @@ export function apiKeyAuth(keys: string[]): AuthProvider {
 export interface OidcOptions {
   /** Issuer URL, e.g. https://dev-123.us.auth0.com/ or a Cognito user pool URL. */
   issuer: string;
-  /** Expected `aud` claim (your API identifier or client id). */
+  /** Expected audience: your API identifier, or the app client id when audienceClaim is `client_id`. */
   audience: string;
+  /** Which claim carries the audience. Use `client_id` for Cognito access tokens. Default `aud`. */
+  audienceClaim?: 'aud' | 'client_id';
   /** Where the signing keys live. Defaults to `<issuer>/.well-known/jwks.json`. */
   jwksUri?: string;
   /** Override key lookup (used by tests). */
@@ -48,14 +50,20 @@ export function oidcAuth(opts: OidcOptions): AuthProvider {
     verify: async (token) => {
       if (!token) throw new AuthError('Missing bearer token.');
       try {
+        const cognito = opts.audienceClaim === 'client_id';
         const { payload } = await jwtVerify(token, keys, {
           issuer: opts.issuer,
-          audience: opts.audience,
+          audience: cognito ? undefined : opts.audience,
         });
+        // Cognito access tokens have no `aud`: the app client is in `client_id`.
+        if (cognito && (payload.token_use !== 'access' || payload.client_id !== opts.audience)) {
+          throw new AuthError('Wrong audience.');
+        }
         const scope = payload.scope ?? payload.scp;
         const scopes = Array.isArray(scope) ? scope.map(String) : String(scope ?? '').split(' ');
         return { subject: payload.sub ?? 'unknown', scopes: scopes.filter(Boolean) };
-      } catch {
+      } catch (err) {
+        if (err instanceof AuthError) throw err;
         throw new AuthError('Invalid or expired token.');
       }
     },
