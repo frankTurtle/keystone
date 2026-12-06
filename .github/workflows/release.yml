@@ -1,4 +1,5 @@
-# Release: push a vX.Y.Z tag on a commit that is on main. Needs the NPM_TOKEN repo secret.
+# Release: push a vX.Y.Z tag on a commit that is on main. Stages the package on npm through trusted
+# publishing (OIDC, no stored token); approve the staged version on npmjs.com with 2FA to release it.
 name: Release
 on:
   push:
@@ -21,9 +22,10 @@ jobs:
           version=$(node -p "require('./packages/create-keystone/package.json').version")
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME != v$version"; exit 1; }
       - uses: ./.github/actions/setup
-        with: { registry-url: 'https://registry.npmjs.org' }
+        with: { node-version: '24' }
+      - run: npm install -g npm@11
       - run: pnpm build
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: '${{ github.token }}' }
-      - run: pnpm --filter create-keystone publish --provenance --access public
-        env: { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' }
+      - run: npm stage publish --provenance --access public
+        working-directory: packages/create-keystone
