@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (git-ignored) and edit.
+# aws_profile = "my-profile"
+# region      = "us-east-2"
+
+auth_provider = "oidc"
+oidc_issuer   = "https://your-issuer.example.com/"
+oidc_audience = "your-api-identifier"
+
+# or:
+# auth_provider = "api-key"
+# api_keys      = "change-me"
+
+# budget_email = "you@example.com"
+
+# Testing only: create a Cognito pool and use it as the issuer (leave oidc_* unset).
+# create_cognito = true
