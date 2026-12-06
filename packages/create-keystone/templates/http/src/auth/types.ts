@@ -1,0 +1,18 @@
+/** What a verified request looks like to your tools (available as `extra.authInfo`). */
+export interface Identity {
+  subject: string;
+  scopes: string[];
+}
+
+export class AuthError extends Error {}
+
+/**
+ * Bring your own auth: implement this one method. Throw AuthError to reject the request.
+ * `token` is the bearer token, or undefined when the request had none.
+ */
+export interface AuthProvider {
+  name: string;
+  verify(token: string | undefined): Promise<Identity>;
+  /** Set for OAuth providers: the issuer clients should use (published as protected-resource metadata). */
+  issuer?: string;
+}
