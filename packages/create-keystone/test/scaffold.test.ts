@@ -51,6 +51,15 @@ describe('scaffold', () => {
     expect(main).toContain('"lambda:InvokeFunction"');
     expect(main).toContain('invoked_via_function_url = true');
   });
+  it('lambda infra pins an aws provider that supports invoked_via_function_url', () => {
+    const versions = fs.readFileSync(
+      path.join(templatesRoot, 'lambda', 'infra', 'versions.tf'),
+      'utf8',
+    );
+    // The argument first shipped in hashicorp/aws 6.28.0; 5.x rejects it at validate time.
+    const [, major, minor] = /hashicorp\/aws",\s*version = "~> (\d+)\.(\d+)"/.exec(versions) ?? [];
+    expect(Number(major) * 1000 + Number(minor)).toBeGreaterThanOrEqual(6028);
+  });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
   });
