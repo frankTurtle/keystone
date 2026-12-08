@@ -43,11 +43,11 @@ That's it. Your server has a few example tools you can edit in `src/server.ts`.
 
 Add `--template <name>` to the create command.
 
-| Template | Use it when |
-| --- | --- |
-| `basic` (default) | You want to run it on your own machine with Claude Desktop or Claude Code. |
-| `http` | You want to host it as a web service. Supports no auth, an API key, or any OIDC/JWT login (Cognito, Auth0, Okta, Entra), or your own. |
-| `lambda` | You want it on AWS Lambda. Includes Terraform. Experimental. |
+| Template          | Use it when                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `basic` (default) | You want to run it on your own machine with Claude Desktop or Claude Code.                                                            |
+| `http`            | You want to host it as a web service. Supports no auth, an API key, or any OIDC/JWT login (Cognito, Auth0, Okta, Entra), or your own. |
+| `lambda`          | You want it on AWS Lambda. Includes Terraform. Experimental.                                                                          |
 
 ```bash
 npm create keystone@latest my-server -- --template http
