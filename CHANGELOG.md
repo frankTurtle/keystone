@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- Rollcage guardrails move from v0.6.1 to v0.9.1: workflow pins, the agent-policy hook and Claude settings (`disableAllHooks: false`), job permissions for signed audit attestation, and the `rollcage-init` version `--guardrails` pins.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

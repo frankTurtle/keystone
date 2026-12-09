@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: frankTurtle/rollcage/pieces/02-agent-policy@c60b197d05371d3e81a52d0f18807bbf1d769200 # v0.6.1
+      - uses: frankTurtle/rollcage/pieces/02-agent-policy@b43f2d1ddfe1bf6ba12c9e2091fd92be389fe7ef # v0.9.1
