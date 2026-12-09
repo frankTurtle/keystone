@@ -14,7 +14,7 @@ import { initFromApi } from './init.js';
 import { DEFAULT_MAX_TOOLS } from './api/select.js';
 
 // Pinned so scaffolding is reproducible and matches Rollcage's SHA-pinned output.
-const ROLLCAGE_INIT = 'rollcage-init@0.6.1';
+const ROLLCAGE_INIT = 'rollcage-init@0.9.1';
 
 const HELP = `create-keystone: scaffold an MCP server
 

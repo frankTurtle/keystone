@@ -25,12 +25,12 @@ jobs:
       - run: pnpm --filter create-keystone... build
       # The gate verifies ONE file: pack the CLI into a single tarball.
       - run: pnpm --filter create-keystone pack --out "$GITHUB_WORKSPACE/release.tgz"
-      - uses: frankTurtle/rollcage/pieces/10-provenance-signing@c60b197d05371d3e81a52d0f18807bbf1d769200 # v0.6.1
+      - uses: frankTurtle/rollcage/pieces/10-provenance-signing@b43f2d1ddfe1bf6ba12c9e2091fd92be389fe7ef # v0.9.1
         with:
           artifact: release.tgz
           mode: attest
       # What a deploy job would run: block unless this workflow signed this exact file.
-      - uses: frankTurtle/rollcage/pieces/10-provenance-signing@c60b197d05371d3e81a52d0f18807bbf1d769200 # v0.6.1
+      - uses: frankTurtle/rollcage/pieces/10-provenance-signing@b43f2d1ddfe1bf6ba12c9e2091fd92be389fe7ef # v0.9.1
         with:
           artifact: release.tgz
           mode: verify

@@ -23,6 +23,10 @@ jobs:
     uses: ./.github/workflows/gate-pr-risk.yml
 
   agent-policy:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/agent-policy.yml
 
   secrets:
