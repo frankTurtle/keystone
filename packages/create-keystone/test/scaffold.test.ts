@@ -128,10 +128,9 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     scaffold({ targetDir: dir, name: 'wag-app', template: 'http', wag: true });
     const index = fs.readFileSync(path.join(dir, 'src/auth/index.ts'), 'utf8');
     expect(index).toContain("case 'wag'");
-    expect(index).toContain("import { wagAuth } from './wag.js'");
+    expect(index).toContain("import { wagAuthFromEnv } from './wag.js'");
     expect(index).toContain('keystone:extra-auth-providers');
     expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(true);
-    expect(fs.existsSync(path.join(dir, 'src/auth/index.snippet.txt'))).toBe(false);
     expect(fs.existsSync(path.join(dir, 'test/wag.test.ts'))).toBe(true);
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;

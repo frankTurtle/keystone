@@ -76,16 +76,13 @@ function applyWagOverlay(dest: string): void {
   const overlay = path.join(templatesRoot, '_overlays', 'wag');
   copyDir(path.join(overlay, 'src'), path.join(dest, 'src'), {});
   copyDir(path.join(overlay, 'test'), path.join(dest, 'test'), {});
-  const snippet = path.join(dest, 'src', 'auth', 'index.snippet.txt');
   const indexFile = path.join(dest, 'src', 'auth', 'index.ts');
   const marker = '    // keystone:extra-auth-providers';
   let index = fs.readFileSync(indexFile, 'utf8');
   if (!index.includes(marker))
     throw new Error('http template changed: auth/index.ts has no provider marker.');
-  index = index.replace(marker, `${fs.readFileSync(snippet, 'utf8')}${marker}`);
-  index = `import type { JWK } from 'jose';\nimport { wagAuth } from './wag.js';\n${index}`;
-  fs.writeFileSync(indexFile, index);
-  fs.rmSync(snippet);
+  index = index.replace(marker, `    case 'wag':\n      return wagAuthFromEnv(env);\n${marker}`);
+  fs.writeFileSync(indexFile, `import { wagAuthFromEnv } from './wag.js';\n${index}`);
   fs.appendFileSync(
     path.join(dest, 'README.md'),
     fs.readFileSync(path.join(overlay, 'README.section.md'), 'utf8'),
