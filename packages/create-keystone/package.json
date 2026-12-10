@@ -11,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/frankTurtle/keystone/issues"
   },
-  "author": "frankTurtle (https://github.com/frankTurtle)",
+  "author": "Barret Nobel (https://github.com/frankTurtle)",
   "type": "module",
   "bin": {
     "create-keystone": "dist/cli.js"
