@@ -1,0 +1,16 @@
+    case 'wag': {
+      const { PUBLIC_URL: publicUrl, WAG_ISSUERS: issuers } = env;
+      if (!publicUrl || !issuers) throw new Error('wag needs PUBLIC_URL and WAG_ISSUERS (comma-separated issuer URLs).');
+      const loopback = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(publicUrl);
+      if (!env.WAG_SIGNING_JWK && !loopback) {
+        throw new Error('wag needs WAG_SIGNING_JWK (a private ES256 JWK) so every instance signs and verifies the same tokens.');
+      }
+      return wagAuth({
+        publicUrl,
+        issuers: issuers.split(',').filter(Boolean),
+        scopes: (env.WAG_SCOPES ?? 'mcp').split(/[ ,]+/).filter(Boolean),
+        signingKey: env.WAG_SIGNING_JWK ? (JSON.parse(env.WAG_SIGNING_JWK) as JWK) : undefined,
+        tokenTtlSeconds: env.WAG_TOKEN_TTL ? Number(env.WAG_TOKEN_TTL) : undefined,
+        allowLocalhostIssuer: env.WAG_ALLOW_LOCALHOST_ISSUER === '1',
+      });
+    }

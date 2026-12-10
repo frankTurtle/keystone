@@ -53,6 +53,8 @@ Add `--template <name>` to the create command.
 npm create keystone@latest my-server -- --template http
 ```
 
+For agents that authenticate with workload identity instead of a user login (for example Claude Managed Agents), add `--wag`. The server then accepts [Workload Authorization Grants](https://github.com/frankTurtle/oauth-wag) from issuers you trust: `npm create keystone@latest my-server -- --template http --wag`. It depends on the `oauth-wag` package (beta).
+
 ## Already have an API?
 
 Inside an `http` or `lambda` project, point Keystone at your API's spec and it suggests which endpoints to turn into tools. It works with REST (OpenAPI/Swagger) and GraphQL.

@@ -4,6 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `--wag` (http template): Workload Authorization Grant auth. The scaffolded server accepts WAGs from trusted issuers at `POST /token` and issues audience-restricted access tokens for `/mcp`, using [oauth-wag](https://github.com/frankTurtle/oauth-wag) (beta). Auth providers can now serve their own routes through an optional `handleRequest`.
+
+### Changed
+
+- LICENSE copyright holder is now Barret Nobel (was "keystone contributors").
+
 ## [0.2.1] - 2026-12-09
 
 ### Changed

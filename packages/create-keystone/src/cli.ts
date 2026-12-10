@@ -26,6 +26,7 @@ Options:
   -d, --description <s>   Package description
       --no-install        Skip dependency install
       --no-git            Skip git init
+      --wag               Add Workload Authorization Grant (WAG) auth (http template; uses oauth-wag, beta)
       --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
   -y, --yes               Accept defaults, no prompts
@@ -60,6 +61,7 @@ async function main() {
       description: { type: 'string', short: 'd' },
       'no-install': { type: 'boolean' },
       'no-git': { type: 'boolean' },
+      wag: { type: 'boolean' },
       guardrails: { type: 'boolean' },
       owner: { type: 'string' },
       from: { type: 'string' },
@@ -145,7 +147,13 @@ async function main() {
   }
 
   const name = path.basename(path.resolve(dir));
-  scaffold({ targetDir: dir, name, description, template: values.template ?? DEFAULT_TEMPLATE });
+  scaffold({
+    targetDir: dir,
+    name,
+    description,
+    template: values.template ?? DEFAULT_TEMPLATE,
+    wag: values.wag,
+  });
 
   if (!values['no-git']) run('git', ['init', '-q'], dir, 'ignore');
   if (!values['no-install']) {
