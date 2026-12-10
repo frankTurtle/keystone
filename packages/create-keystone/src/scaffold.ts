@@ -13,6 +13,8 @@ export interface ScaffoldOptions {
   name: string;
   description?: string;
   template?: string;
+  /** Add Workload Authorization Grant (WAG) auth, via the `tailwag` package. http template only. */
+  wag?: boolean;
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,5 +62,35 @@ export function scaffold(opts: ScaffoldOptions): void {
   if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
     throw new Error(`Directory ${dest} is not empty.`);
   }
+  if (opts.wag && template !== 'http')
+    throw new Error('--wag is only available with the http template.');
   copyDir(path.join(templatesRoot, template), dest, { name: opts.name, description });
+  if (opts.wag) applyWagOverlay(dest);
+}
+
+/** Pinned so generated projects are reproducible. tailwag is an individual-draft implementation (beta). */
+export const TAILWAG_VERSION = '^0.1.0';
+
+/** Adds WAG auth to a scaffolded http project: new provider files, one switch case, one dependency. */
+function applyWagOverlay(dest: string): void {
+  const overlay = path.join(templatesRoot, '_overlays', 'wag');
+  copyDir(path.join(overlay, 'src'), path.join(dest, 'src'), {});
+  copyDir(path.join(overlay, 'test'), path.join(dest, 'test'), {});
+  const indexFile = path.join(dest, 'src', 'auth', 'index.ts');
+  const marker = '    // keystone:extra-auth-providers';
+  let index = fs.readFileSync(indexFile, 'utf8');
+  if (!index.includes(marker))
+    throw new Error('http template changed: auth/index.ts has no provider marker.');
+  index = index.replace(marker, `    case 'wag':\n      return wagAuthFromEnv(env);\n${marker}`);
+  fs.writeFileSync(indexFile, `import { wagAuthFromEnv } from './wag.js';\n${index}`);
+  fs.appendFileSync(
+    path.join(dest, 'README.md'),
+    fs.readFileSync(path.join(overlay, 'README.section.md'), 'utf8'),
+  );
+  const pkgFile = path.join(dest, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8')) as {
+    dependencies: Record<string, string>;
+  };
+  pkg.dependencies['tailwag'] = TAILWAG_VERSION;
+  fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
 }

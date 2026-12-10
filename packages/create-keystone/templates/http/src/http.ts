@@ -44,6 +44,9 @@ export function createHttpServer({ auth, publicUrl, allowedOrigins = [] }: HttpO
       });
     }
 
+    // Provider routes (for example an OAuth token endpoint) run before the /mcp Origin and Host checks below.
+    if (await auth.handleRequest?.(req, res, url)) return;
+
     if (url.pathname !== '/mcp') return send(res, 404, { error: 'Not found.' });
 
     // DNS-rebinding protection (MCP spec): validate Origin, and Host when serving on loopback.

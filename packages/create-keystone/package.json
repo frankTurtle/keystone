@@ -1,6 +1,6 @@
 {
   "name": "create-keystone",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Scaffold a production-minded MCP server in one command.",
   "homepage": "https://github.com/frankTurtle/keystone#readme",
   "repository": {
@@ -11,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/frankTurtle/keystone/issues"
   },
-  "author": "frankTurtle (https://github.com/frankTurtle)",
+  "author": "Barret Nobel (https://github.com/frankTurtle)",
   "type": "module",
   "bin": {
     "create-keystone": "dist/cli.js"
