@@ -28,6 +28,7 @@ export function authFromEnv(env: NodeJS.ProcessEnv = process.env): AuthProvider 
         audienceClaim: env.OIDC_AUDIENCE_CLAIM === 'client_id' ? 'client_id' : 'aud',
       });
     }
+    // keystone:extra-auth-providers
     default:
       throw new Error(`Unknown AUTH_PROVIDER "${env.AUTH_PROVIDER}".`);
   }
