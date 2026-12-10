@@ -4,7 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { initFromApi } from '../src/init.js';
-import { TEMPLATES, render, scaffold, templatesRoot, validateName } from '../src/scaffold.js';
+import {
+  TAILWAG_VERSION,
+  TEMPLATES,
+  render,
+  scaffold,
+  templatesRoot,
+  validateName,
+} from '../src/scaffold.js';
 
 const dirs: string[] = [];
 /** A fresh temp dir (or a not-yet-created child of one), removed after each test. */
@@ -115,4 +122,29 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
       run('test');
     },
   );
+
+  it('adds WAG auth to the http template only', () => {
+    const dir = path.join(tmp(), 'wag-app');
+    scaffold({ targetDir: dir, name: 'wag-app', template: 'http', wag: true });
+    const index = fs.readFileSync(path.join(dir, 'src/auth/index.ts'), 'utf8');
+    expect(index).toContain("case 'wag'");
+    expect(index).toContain("import { wagAuthFromEnv } from './wag.js'");
+    expect(index).toContain('keystone:extra-auth-providers');
+    expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'test/wag.test.ts'))).toBe(true);
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies['tailwag']).toBe(TAILWAG_VERSION);
+    expect(() =>
+      scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template: 'basic', wag: true }),
+    ).toThrow(/http template/);
+  });
+
+  it('does not add WAG unless asked', () => {
+    const dir = path.join(tmp(), 'plain-http');
+    scaffold({ targetDir: dir, name: 'plain-http', template: 'http' });
+    expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(false);
+    expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).not.toContain('tailwag');
+  });
 });
