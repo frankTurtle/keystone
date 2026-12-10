@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { initFromApi } from '../src/init.js';
 import {
-  OAUTH_WAG_VERSION,
+  TAILWAG_VERSION,
   TEMPLATES,
   render,
   scaffold,
@@ -135,7 +135,7 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
     };
-    expect(pkg.dependencies['oauth-wag']).toBe(OAUTH_WAG_VERSION);
+    expect(pkg.dependencies['tailwag']).toBe(TAILWAG_VERSION);
     expect(() =>
       scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template: 'basic', wag: true }),
     ).toThrow(/http template/);
@@ -145,6 +145,6 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     const dir = path.join(tmp(), 'plain-http');
     scaffold({ targetDir: dir, name: 'plain-http', template: 'http' });
     expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(false);
-    expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).not.toContain('oauth-wag');
+    expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).not.toContain('tailwag');
   });
 });

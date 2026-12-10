@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { createTestIssuer } from 'oauth-wag/testing';
+import { createTestIssuer } from 'tailwag/testing';
 import { wagAuth } from '../src/auth/wag.js';
 import { createHttpServer } from '../src/http.js';
 

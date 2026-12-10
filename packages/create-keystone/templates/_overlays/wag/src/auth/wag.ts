@@ -1,6 +1,6 @@
 import { SignJWT, generateKeyPair, importJWK, jwtVerify, type JWK } from 'jose';
-import { createWagVerifier, wagMetadata } from 'oauth-wag';
-import { wagTokenEndpoint } from 'oauth-wag/express';
+import { createWagVerifier, wagMetadata } from 'tailwag';
+import { wagTokenEndpoint } from 'tailwag/express';
 import { AuthError, type AuthProvider } from './types.js';
 
 export interface WagAuthOptions {
@@ -13,7 +13,7 @@ export interface WagAuthOptions {
   /** Private ES256 JWK used to sign the access tokens this server issues. Generated in memory if omitted. */
   signingKey?: JWK;
   tokenTtlSeconds?: number;
-  /** Development only: trust http://localhost issuers such as `npx oauth-wag issuer`. */
+  /** Development only: trust http://localhost issuers such as `npx tailwag issuer`. */
   allowLocalhostIssuer?: boolean;
   /** Override fetch (used by tests). */
   fetch?: typeof fetch;
@@ -23,7 +23,7 @@ export interface WagAuthOptions {
  * Workload Authorization Grant (WAG) auth. This server is both a tiny OAuth authorization server
  * (POST /token accepts a WAG from a trusted issuer) and the resource server that checks the access
  * tokens it issues. No client secrets and no per-agent registration: you list trusted issuers once.
- * See https://github.com/frankTurtle/oauth-wag
+ * See https://github.com/frankTurtle/tailwag
  */
 export function wagAuth(opts: WagAuthOptions): AuthProvider {
   const issuer = opts.publicUrl.replace(/\/$/, '');

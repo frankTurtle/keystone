@@ -13,7 +13,7 @@ export interface ScaffoldOptions {
   name: string;
   description?: string;
   template?: string;
-  /** Add Workload Authorization Grant (WAG) auth, via the `oauth-wag` package. http template only. */
+  /** Add Workload Authorization Grant (WAG) auth, via the `tailwag` package. http template only. */
   wag?: boolean;
 }
 
@@ -68,8 +68,8 @@ export function scaffold(opts: ScaffoldOptions): void {
   if (opts.wag) applyWagOverlay(dest);
 }
 
-/** Pinned so generated projects are reproducible. oauth-wag is an individual-draft implementation (beta). */
-export const OAUTH_WAG_VERSION = '^0.1.0';
+/** Pinned so generated projects are reproducible. tailwag is an individual-draft implementation (beta). */
+export const TAILWAG_VERSION = '^0.1.0';
 
 /** Adds WAG auth to a scaffolded http project: new provider files, one switch case, one dependency. */
 function applyWagOverlay(dest: string): void {
@@ -91,6 +91,6 @@ function applyWagOverlay(dest: string): void {
   const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8')) as {
     dependencies: Record<string, string>;
   };
-  pkg.dependencies['oauth-wag'] = OAUTH_WAG_VERSION;
+  pkg.dependencies['tailwag'] = TAILWAG_VERSION;
   fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
 }

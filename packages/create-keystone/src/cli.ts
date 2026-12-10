@@ -26,7 +26,7 @@ Options:
   -d, --description <s>   Package description
       --no-install        Skip dependency install
       --no-git            Skip git init
-      --wag               Add Workload Authorization Grant (WAG) auth (http template; uses oauth-wag, beta)
+      --wag               Add Workload Authorization Grant (WAG) auth (http template; uses tailwag, beta)
       --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
   -y, --yes               Accept defaults, no prompts
