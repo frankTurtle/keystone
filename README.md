@@ -53,6 +53,8 @@ Add `--template <name>` to the create command.
 npm create keystone@latest my-server -- --template http
 ```
 
+To script a project end to end, add `-y` and choose the default auth with `--auth` (`none`, `api-key`, `oidc` or `wag` for http; `oidc` or `api-key` for lambda): `npm create keystone@latest my-server -- -y --template http --auth api-key`. It sets `AUTH_PROVIDER` in `.env.example` (or the Terraform vars example for lambda).
+
 For agents that authenticate with workload identity instead of a user login (for example Claude Managed Agents), add `--wag`. The server then accepts [Workload Authorization Grants](https://github.com/frankTurtle/tailwag) from issuers you trust: `npm create keystone@latest my-server -- --template http --wag`. It depends on the `tailwag` package (beta).
 
 ## Already have an API?

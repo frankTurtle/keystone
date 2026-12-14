@@ -147,7 +147,9 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
       run('test');
     },
   );
+});
 
+describe('wag and auth options', () => {
   it('adds WAG auth to the http template only', () => {
     const dir = path.join(tmp(), 'wag-app');
     scaffold({ targetDir: dir, name: 'wag-app', template: 'http', wag: true });
@@ -171,5 +173,33 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     scaffold({ targetDir: dir, name: 'plain-http', template: 'http' });
     expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(false);
     expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).not.toContain('tailwag');
+  });
+
+  it('--auth sets the provider in .env.example', () => {
+    const dir = path.join(tmp(), 'k');
+    scaffold({ targetDir: dir, name: 'k', template: 'http', auth: 'api-key' });
+    expect(fs.readFileSync(path.join(dir, '.env.example'), 'utf8')).toMatch(
+      /^AUTH_PROVIDER=api-key$/m,
+    );
+  });
+  it('--auth wag adds the WAG overlay', () => {
+    const dir = path.join(tmp(), 'w');
+    scaffold({ targetDir: dir, name: 'w', template: 'http', auth: 'wag' });
+    expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(true);
+    expect(fs.readFileSync(path.join(dir, '.env.example'), 'utf8')).toMatch(/^AUTH_PROVIDER=wag$/m);
+  });
+  it('--auth api-key switches the lambda tfvars example', () => {
+    const dir = path.join(tmp(), 'l');
+    scaffold({ targetDir: dir, name: 'l', template: 'lambda', auth: 'api-key' });
+    const tfvars = fs.readFileSync(path.join(dir, 'infra/terraform.tfvars.example'), 'utf8');
+    expect(tfvars).toMatch(/^auth_provider = "api-key"$/m);
+    expect(tfvars).toMatch(/^api_keys {6}= "change-me"$/m);
+  });
+  it('rejects auth providers a template cannot use', () => {
+    const t = (template: string, auth: string) => () =>
+      scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template, auth });
+    expect(t('lambda', 'none')).toThrow(/not available/);
+    expect(t('basic', 'oidc')).toThrow(/no auth/);
+    expect(t('lambda', 'wag')).toThrow(/http template/);
   });
 });

@@ -13,6 +13,20 @@ const SHARED_LAYERS: Record<string, string[]> = {
   lambda: ['base', 'auth'],
 };
 
+/** Auth providers each template can be scaffolded with (`--auth`). The first is the template's default. */
+export const AUTH_BY_TEMPLATE: Record<string, string[]> = {
+  basic: [],
+  http: ['none', 'api-key', 'oidc', 'wag'],
+  // A public Function URL must never run without auth, so Lambda has no 'none'.
+  lambda: ['oidc', 'api-key'],
+};
+
+/** Example Terraform variables for each Lambda provider; fills `{{auth_vars}}` in terraform.tfvars.example. */
+const AUTH_VARS: Record<string, string> = {
+  oidc: 'oidc_issuer   = "https://your-issuer.example.com/"\noidc_audience = "your-api-identifier"',
+  'api-key': 'api_keys      = "change-me"',
+};
+
 export interface ScaffoldOptions {
   /** Directory to create (relative or absolute). */
   targetDir: string;
@@ -22,6 +36,8 @@ export interface ScaffoldOptions {
   template?: string;
   /** Add Workload Authorization Grant (WAG) auth, via the `tailwag` package. http template only. */
   wag?: boolean;
+  /** Default auth provider to configure (see AUTH_BY_TEMPLATE). `wag` implies the WAG overlay. */
+  auth?: string;
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,14 +85,28 @@ export function scaffold(opts: ScaffoldOptions): void {
   if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
     throw new Error(`Directory ${dest} is not empty.`);
   }
-  if (opts.wag && template !== 'http')
+  const auth = opts.auth ?? (opts.wag ? 'wag' : undefined);
+  const wag = auth === 'wag';
+  if (wag && template !== 'http')
     throw new Error('--wag is only available with the http template.');
-  const vars = { name: opts.name, description };
+  if (auth && !AUTH_BY_TEMPLATE[template].includes(auth)) {
+    const choices = AUTH_BY_TEMPLATE[template].join(', ') || 'none (this template has no auth)';
+    throw new Error(
+      `--auth ${auth} is not available for the ${template} template. Use: ${choices}`,
+    );
+  }
+  const provider = auth ?? AUTH_BY_TEMPLATE[template][0] ?? '';
+  const vars = {
+    name: opts.name,
+    description,
+    auth: provider,
+    auth_vars: AUTH_VARS[provider] ?? '',
+  };
   for (const layer of SHARED_LAYERS[template]) {
     copyDir(path.join(templatesRoot, '_shared', layer), dest, vars);
   }
   copyDir(path.join(templatesRoot, template), dest, vars);
-  if (opts.wag) applyWagOverlay(dest);
+  if (wag) applyWagOverlay(dest);
 }
 
 /** Pinned so generated projects are reproducible. tailwag is an individual-draft implementation (beta). */

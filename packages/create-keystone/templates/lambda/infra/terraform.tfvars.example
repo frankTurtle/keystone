@@ -2,13 +2,8 @@
 # aws_profile = "my-profile"
 # region      = "us-east-2"
 
-auth_provider = "oidc"
-oidc_issuer   = "https://your-issuer.example.com/"
-oidc_audience = "your-api-identifier"
-
-# or:
-# auth_provider = "api-key"
-# api_keys      = "change-me"
+auth_provider = "{{auth}}"
+{{auth_vars}}
 
 # budget_email = "you@example.com"
 
