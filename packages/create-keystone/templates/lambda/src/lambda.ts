@@ -1,4 +1,5 @@
 import { authFromEnv } from './auth/index.js';
+import { allowedOriginsFromEnv } from './config.js';
 import { createApp } from './app.js';
 
 /** The subset of a Lambda Function URL / API Gateway v2 event we use. */
@@ -22,7 +23,7 @@ const auth = authFromEnv();
 if (auth.name === 'none') throw new Error('Refusing to start Lambda with AUTH_PROVIDER=none.');
 const app = createApp({
   auth,
-  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean),
+  allowedOrigins: allowedOriginsFromEnv(),
 });
 
 export async function handler(event: UrlEvent): Promise<UrlResult> {
