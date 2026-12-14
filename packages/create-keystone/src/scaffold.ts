@@ -6,6 +6,13 @@ export const TEMPLATES = ['basic', 'http', 'lambda'];
 export const DEFAULT_TEMPLATE = 'basic';
 export const DEFAULT_DESCRIPTION = 'An MCP server.';
 
+/** Files shared between templates live in `templates/_shared/<layer>` and are copied in first. */
+const SHARED_LAYERS: Record<string, string[]> = {
+  basic: ['base'],
+  http: ['base', 'auth'],
+  lambda: ['base', 'auth'],
+};
+
 export interface ScaffoldOptions {
   /** Directory to create (relative or absolute). */
   targetDir: string;
@@ -64,7 +71,11 @@ export function scaffold(opts: ScaffoldOptions): void {
   }
   if (opts.wag && template !== 'http')
     throw new Error('--wag is only available with the http template.');
-  copyDir(path.join(templatesRoot, template), dest, { name: opts.name, description });
+  const vars = { name: opts.name, description };
+  for (const layer of SHARED_LAYERS[template]) {
+    copyDir(path.join(templatesRoot, '_shared', layer), dest, vars);
+  }
+  copyDir(path.join(templatesRoot, template), dest, vars);
   if (opts.wag) applyWagOverlay(dest);
 }
 

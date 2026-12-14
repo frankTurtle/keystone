@@ -50,6 +50,19 @@ describe('scaffold', () => {
       expect(fs.existsSync(path.join(dir, 'package.json'))).toBe(true);
     }
   });
+  it('layers shared files into every template that needs them', () => {
+    const expected: Record<string, string[]> = {
+      basic: ['tsconfig.json', 'eslint.config.js', '.prettierrc.json', 'vitest.config.ts'],
+      http: ['tsconfig.json', 'src/api-tools.ts', 'src/auth/providers.ts', 'src/auth/types.ts'],
+      lambda: ['tsconfig.json', 'src/api-tools.ts', 'src/auth/providers.ts', 'src/auth/types.ts'],
+    };
+    for (const [template, files] of Object.entries(expected)) {
+      const dir = tmp('t');
+      scaffold({ targetDir: dir, name: 'demo', template });
+      for (const f of files)
+        expect(fs.existsSync(path.join(dir, f)), `${template}/${f}`).toBe(true);
+    }
+  });
   it('lambda infra grants both permissions a public Function URL needs', () => {
     const main = fs.readFileSync(path.join(templatesRoot, 'lambda', 'infra', 'main.tf'), 'utf8');
     // Without both statements AWS answers 403 before the function runs; only a real deploy shows it.
