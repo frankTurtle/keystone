@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import * as p from '@clack/prompts';
 import {
+  AUTH_BY_TEMPLATE,
   DEFAULT_DESCRIPTION,
   DEFAULT_TEMPLATE,
   TEMPLATES,
@@ -26,6 +27,7 @@ Options:
   -d, --description <s>   Package description
       --no-install        Skip dependency install
       --no-git            Skip git init
+      --auth <provider>   Default auth: http none|api-key|oidc|wag, lambda oidc|api-key
       --wag               Add Workload Authorization Grant (WAG) auth (http template; uses tailwag, beta)
       --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
@@ -62,6 +64,7 @@ async function main() {
       'no-install': { type: 'boolean' },
       'no-git': { type: 'boolean' },
       wag: { type: 'boolean' },
+      auth: { type: 'string' },
       guardrails: { type: 'boolean' },
       owner: { type: 'string' },
       from: { type: 'string' },
@@ -126,6 +129,8 @@ async function main() {
   }
   let dir = positionals[0];
   let description = values.description;
+  let template = values.template;
+  let auth = values.auth;
 
   if (interactive) {
     p.intro('create-keystone');
@@ -139,6 +144,23 @@ async function main() {
     description ??= await ask(
       p.text({ message: 'Description?', defaultValue: DEFAULT_DESCRIPTION }),
     );
+    template ??= await ask(
+      p.select({
+        message: 'Template?',
+        options: TEMPLATES.map((value) => ({ value, label: value })),
+        initialValue: DEFAULT_TEMPLATE,
+      }),
+    );
+    const providers = AUTH_BY_TEMPLATE[template] ?? [];
+    if (!auth && providers.length > 1) {
+      auth = await ask(
+        p.select({
+          message: 'Auth?',
+          options: providers.map((value) => ({ value, label: value })),
+          initialValue: providers[0],
+        }),
+      );
+    }
   }
 
   if (!dir) {
@@ -151,8 +173,9 @@ async function main() {
     targetDir: dir,
     name,
     description,
-    template: values.template ?? DEFAULT_TEMPLATE,
+    template: template ?? DEFAULT_TEMPLATE,
     wag: values.wag,
+    auth,
   });
 
   if (!values['no-git']) run('git', ['init', '-q'], dir, 'ignore');
