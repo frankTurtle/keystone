@@ -36,7 +36,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepack": "node -e \"for (const f of ['README.md','LICENSE']) require('node:fs').copyFileSync('../../'+f, f)\""
+    "prepack": "node -e \"for (const f of ['README.md','LICENSE']) require('node:fs').copyFileSync('../../'+f, f)\"",
+    "smoke": "node scripts/smoke-tarball.mjs",
+    "smoke:full": "node scripts/smoke-tarball.mjs --full"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
