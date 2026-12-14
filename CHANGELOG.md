@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- `--wag` with a different `--auth` value is now an error, and a `--wag` project's `.env.example` lists the WAG settings.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

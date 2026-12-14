@@ -58,5 +58,6 @@ unless listed in `allowed_origins`.
 - `src/server.ts`: tools, resources and prompts
 - `src/app.ts`: web-standard `Request` to `Response` handler (auth, discovery, MCP)
 - `src/lambda.ts`: Function URL adapter
+- `src/config.ts`: typed settings, validated at cold start
 - `infra/`: Terraform (function, URL, role, logs, budget)
 - `test/`: tests over the handler, including a mock OIDC issuer

@@ -50,4 +50,5 @@ all of them (`*`) when none are listed. `none` also grants `*`, so scoped tools 
 - `src/server.ts`: tools, resources and prompts (transport-agnostic)
 - `src/http.ts`: streamable HTTP handler with auth and discovery metadata
 - `src/auth/`: provider interface and built-in providers
+- `src/config.ts`: typed server settings, validated at startup
 - `test/`: tests over real HTTP, including a mock OIDC issuer

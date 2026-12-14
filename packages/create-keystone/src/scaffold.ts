@@ -85,6 +85,8 @@ export function scaffold(opts: ScaffoldOptions): void {
   if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
     throw new Error(`Directory ${dest} is not empty.`);
   }
+  if (opts.wag && opts.auth && opts.auth !== 'wag')
+    throw new Error(`--wag conflicts with --auth ${opts.auth}.`);
   const auth = opts.auth ?? (opts.wag ? 'wag' : undefined);
   const wag = auth === 'wag';
   if (wag && template !== 'http')
@@ -124,10 +126,12 @@ function applyWagOverlay(dest: string): void {
     throw new Error('http template changed: auth/index.ts has no provider marker.');
   index = index.replace(marker, `    case 'wag':\n      return wagAuthFromEnv(env);\n${marker}`);
   fs.writeFileSync(indexFile, `import { wagAuthFromEnv } from './wag.js';\n${index}`);
-  fs.appendFileSync(
-    path.join(dest, 'README.md'),
-    fs.readFileSync(path.join(overlay, 'README.section.md'), 'utf8'),
-  );
+  for (const [file, section] of [
+    ['README.md', 'README.section.md'],
+    ['.env.example', 'env.section'],
+  ]) {
+    fs.appendFileSync(path.join(dest, file), fs.readFileSync(path.join(overlay, section), 'utf8'));
+  }
   const pkgFile = path.join(dest, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8')) as {
     dependencies: Record<string, string>;

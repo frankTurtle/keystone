@@ -187,6 +187,7 @@ describe('wag and auth options', () => {
     scaffold({ targetDir: dir, name: 'w', template: 'http', auth: 'wag' });
     expect(fs.existsSync(path.join(dir, 'src/auth/wag.ts'))).toBe(true);
     expect(fs.readFileSync(path.join(dir, '.env.example'), 'utf8')).toMatch(/^AUTH_PROVIDER=wag$/m);
+    expect(fs.readFileSync(path.join(dir, '.env.example'), 'utf8')).toMatch(/^# WAG_ISSUERS=/m);
   });
   it('--auth api-key switches the lambda tfvars example', () => {
     const dir = path.join(tmp(), 'l');
@@ -201,5 +202,14 @@ describe('wag and auth options', () => {
     expect(t('lambda', 'none')).toThrow(/not available/);
     expect(t('basic', 'oidc')).toThrow(/no auth/);
     expect(t('lambda', 'wag')).toThrow(/http template/);
+    expect(() =>
+      scaffold({
+        targetDir: path.join(tmp(), 'c'),
+        name: 'c',
+        template: 'http',
+        auth: 'oidc',
+        wag: true,
+      }),
+    ).toThrow(/conflicts/);
   });
 });

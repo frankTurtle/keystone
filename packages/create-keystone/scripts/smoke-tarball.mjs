@@ -32,13 +32,7 @@ try {
     'LICENSE',
     ...sourceFiles
       .filter((e) => e.isFile())
-      .map((e) =>
-        path.posix.join(
-          'templates',
-          path.relative(templatesDir, e.parentPath).split(path.sep).join('/'),
-          e.name,
-        ),
-      ),
+      .map((e) => path.relative(pkgDir, path.join(e.parentPath, e.name)).split(path.sep).join('/')),
   ];
   const missing = expected.filter((f) => !packed.has(f));
   if (missing.length) throw new Error(`Tarball is missing:\n  ${missing.join('\n  ')}`);
@@ -50,11 +44,8 @@ try {
   const bin = path.join(install, 'node_modules', '.bin', 'create-keystone');
 
   const full = process.argv.includes('--full');
-  const templates = fs
-    .readdirSync(templatesDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !e.name.startsWith('_'))
-    .map((e) => e.name);
-  for (const template of templates) {
+  const { TEMPLATES } = await import('../dist/scaffold.js');
+  for (const template of TEMPLATES) {
     const dir = path.join(work, `app-${template}`);
     run(work, bin, dir, '-y', '--no-git', ...(full ? [] : ['--no-install']), '-t', template);
     if (!fs.existsSync(path.join(dir, 'package.json')))

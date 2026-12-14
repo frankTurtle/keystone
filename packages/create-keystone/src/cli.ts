@@ -27,7 +27,10 @@ Options:
   -d, --description <s>   Package description
       --no-install        Skip dependency install
       --no-git            Skip git init
-      --auth <provider>   Default auth: http none|api-key|oidc|wag, lambda oidc|api-key
+      --auth <provider>   Auth in the example config: ${Object.entries(AUTH_BY_TEMPLATE)
+        .filter(([, v]) => v.length)
+        .map(([t, v]) => `${t} ${v.join('|')}`)
+        .join(', ')}
       --wag               Add Workload Authorization Grant (WAG) auth (http template; uses tailwag, beta)
       --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
@@ -130,7 +133,7 @@ async function main() {
   let dir = positionals[0];
   let description = values.description;
   let template = values.template;
-  let auth = values.auth;
+  let auth = values.auth ?? (values.wag ? 'wag' : undefined);
 
   if (interactive) {
     p.intro('create-keystone');
