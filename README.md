@@ -47,11 +47,13 @@ Add `--template <name>` to the create command.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `basic` (default) | You want to run it on your own machine with Claude Desktop or Claude Code.                                                            |
 | `http`            | You want to host it as a web service. Supports no auth, an API key, or any OIDC/JWT login (Cognito, Auth0, Okta, Entra), or your own. |
-| `lambda`          | You want it on AWS Lambda. Includes Terraform. Experimental.                                                                          |
+| `lambda`          | You want it on AWS Lambda. Includes Terraform.                                                                                        |
 
 ```bash
 npm create keystone@latest my-server -- --template http
 ```
+
+To script a project end to end, add `-y` and choose the default auth with `--auth` (`none`, `api-key`, `oidc` or `wag` for http; `oidc` or `api-key` for lambda): `npm create keystone@latest my-server -- -y --template http --auth api-key`. It sets `AUTH_PROVIDER` in `.env.example` (or the Terraform vars example for lambda).
 
 For agents that authenticate with workload identity instead of a user login (for example Claude Managed Agents), add `--wag`. The server then accepts [Workload Authorization Grants](https://github.com/frankTurtle/tailwag) from issuers you trust: `npm create keystone@latest my-server -- --template http --wag`. It depends on the `tailwag` package (beta).
 

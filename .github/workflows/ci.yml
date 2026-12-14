@@ -28,3 +28,6 @@ jobs:
       # The slow scaffold-install-build check runs once, on the newest Node.
       - run: pnpm test
         env: { KEYSTONE_E2E: "${{ matrix.node == 22 && '1' || '' }}" }
+      # Installs the packed tarball and scaffolds each template with its bin, as a user would.
+      - if: matrix.node == 22
+        run: pnpm --filter create-keystone smoke
