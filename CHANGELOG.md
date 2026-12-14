@@ -4,6 +4,19 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Added
+
+- `--auth <provider>` picks the default auth provider (http: `none`, `api-key`, `oidc`, `wag`; lambda: `oidc`, `api-key`), so `-y` can script a whole project. Interactive runs now ask for the template and auth provider.
+- http and lambda templates: a typed `config.ts` validates `PORT`, `HOST`, `PUBLIC_URL`, `ALLOWED_ORIGINS` and `ALLOW_INSECURE_NONE` once at startup and reports every problem at once.
+- A tarball smoke test (`pnpm --filter create-keystone smoke`) packs the package, checks every template file is included, installs it and scaffolds each template with the installed bin. CI runs it on Node 22.
+
+### Changed
+
+- The `lambda` template is no longer experimental: deployed to AWS and verified over its public Function URL.
+- The WAG scaffold tests now run in CI; they were nested inside the end-to-end block.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

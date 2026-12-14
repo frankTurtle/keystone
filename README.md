@@ -47,7 +47,7 @@ Add `--template <name>` to the create command.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `basic` (default) | You want to run it on your own machine with Claude Desktop or Claude Code.                                                            |
 | `http`            | You want to host it as a web service. Supports no auth, an API key, or any OIDC/JWT login (Cognito, Auth0, Okta, Entra), or your own. |
-| `lambda`          | You want it on AWS Lambda. Includes Terraform. Experimental.                                                                          |
+| `lambda`          | You want it on AWS Lambda. Includes Terraform.                                                                                        |
 
 ```bash
 npm create keystone@latest my-server -- --template http
