@@ -4,6 +4,11 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- Rollcage pins move from v0.9.1 to v0.10.0 (Azure DevOps templates, Bicep policy checks); `create-keystone --guardrails` now runs `rollcage-init@0.10.0`.
+- `--wag` projects depend on `tailwag@^0.1.3` (0.1.2 and 0.1.3 changed docs and the GitHub Action description only).
+
 ## [0.5.1] - 2026-12-14
 
 ### Changed

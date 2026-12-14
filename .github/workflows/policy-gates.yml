@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: frankTurtle/rollcage/pieces/06-policy-gates@b43f2d1ddfe1bf6ba12c9e2091fd92be389fe7ef # v0.9.1
+      - uses: frankTurtle/rollcage/pieces/06-policy-gates@f4f345719159bc227548d6739c8282d6f9895083 # v0.10.0
         with:
           path: ${{ inputs.path }}
           policy: ${{ inputs.policy }}
