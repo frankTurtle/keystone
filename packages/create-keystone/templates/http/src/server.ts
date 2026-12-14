@@ -1,6 +1,7 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { registerApiTools } from './api-tools.js';
+import { identityOf } from './auth/index.js';
 
 /**
  * Build the server. Transport-agnostic: http.ts attaches streamable HTTP.
@@ -35,10 +36,7 @@ export function createServer(): McpServer {
       content: [
         {
           type: 'text',
-          text: JSON.stringify({
-            subject: extra.authInfo?.clientId ?? 'anonymous',
-            scopes: extra.authInfo?.scopes ?? [],
-          }),
+          text: JSON.stringify(identityOf(extra)),
         },
       ],
     }),
