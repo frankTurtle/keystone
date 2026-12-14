@@ -6,6 +6,9 @@ export interface Identity {
   scopes: string[];
 }
 
+/** A scope that satisfies every scope check. Granted by `none` and by plain API keys. */
+export const ANY_SCOPE = '*';
+
 export class AuthError extends Error {}
 
 /**

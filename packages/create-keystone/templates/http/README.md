@@ -24,7 +24,7 @@ Pick a provider with `AUTH_PROVIDER` (see `.env.example`):
 See `.env.example` for each provider's settings. `none` is for local development only: the server refuses to start with it on a non-loopback `HOST`.
 
 - `none`: no authentication
-- `api-key`: static keys from `API_KEYS`
+- `api-key`: static keys. `API_KEYS` are full-access keys; `API_KEYS_JSON` gives each key its own subject and scopes
 - `oidc`: Cognito, Auth0, Okta, Entra, Keycloak, Clerk, Google (JWT access tokens)
 
 With `oidc` the server validates JWT access tokens and publishes
@@ -35,6 +35,15 @@ not every provider supports dynamic client registration.
 **Your own provider:** implement `AuthProvider` (`src/auth/types.ts`, one `verify(token)` method) and
 return it from `authFromEnv` in `src/auth/index.ts`. Tools can read the caller as `extra.authInfo`
 (see the `whoami` tool).
+
+**Scopes:** wrap a tool handler in `requireScopes` to refuse callers that lack a scope:
+
+```ts
+server.registerTool('delete_note', { inputSchema }, requireScopes(['notes:write'], async (args) => { /* ... */ }));
+```
+
+OIDC scopes come from the token's `scope`/`scp` claim. API keys get the scopes you list for them, or
+all of them (`*`) when none are listed. `none` also grants `*`, so scoped tools work in local development.
 
 ## Layout
 

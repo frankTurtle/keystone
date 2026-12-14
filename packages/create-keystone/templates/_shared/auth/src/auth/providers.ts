@@ -1,27 +1,73 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { AuthError, type AuthProvider } from './types.js';
+import { ANY_SCOPE, AuthError, type AuthProvider } from './types.js';
 
 /** No authentication. Local development only. */
 export function noAuth(): AuthProvider {
-  return { name: 'none', verify: async () => ({ subject: 'anonymous', scopes: [] }) };
+  return { name: 'none', verify: async () => ({ subject: 'anonymous', scopes: [ANY_SCOPE] }) };
 }
 
-/** Static API keys sent as `Authorization: Bearer <key>`. */
-export function apiKeyAuth(keys: string[]): AuthProvider {
+export interface ApiKeyEntry {
+  key: string;
+  /** Who this key belongs to, reported to tools as the caller. Default `api-key`. */
+  subject?: string;
+  /** Scopes this key grants. Default: all (`*`), which suits a plain admin key. */
+  scopes?: string[];
+}
+
+/** Static API keys sent as `Authorization: Bearer <key>`. Plain strings are full-access keys. */
+export function apiKeyAuth(keys: Array<string | ApiKeyEntry>): AuthProvider {
   if (keys.length === 0) throw new Error('apiKeyAuth needs at least one key.');
   // Compare fixed-length digests so key length never leaks and no key short-circuits.
   const digest = (s: string) => createHash('sha256').update(s).digest();
-  const wanted = keys.map(digest);
+  const entries = keys.map((k) => (typeof k === 'string' ? { key: k } : k));
+  const wanted = entries.map((e) => digest(e.key));
   return {
     name: 'api-key',
     verify: async (token) => {
       const got = digest(token ?? '');
       const ok = wanted.map((w) => timingSafeEqual(w, got));
-      if (!token || !ok.includes(true)) throw new AuthError('Invalid API key.');
-      return { subject: 'api-key', scopes: [] };
+      const match = token ? entries[ok.indexOf(true)] : undefined;
+      if (!match) throw new AuthError('Invalid API key.');
+      return { subject: match.subject ?? 'api-key', scopes: match.scopes ?? [ANY_SCOPE] };
     },
   };
+}
+
+/**
+ * Read keys from `API_KEYS` (comma-separated, full access) and `API_KEYS_JSON`
+ * (`[{"key":"...","subject":"alice","scopes":["notes:read"]}]`, one identity per key).
+ */
+export function apiKeysFromEnv(env: NodeJS.ProcessEnv): Array<string | ApiKeyEntry> {
+  const keys: Array<string | ApiKeyEntry> = (env.API_KEYS ?? '').split(',').filter(Boolean);
+  if (!env.API_KEYS_JSON) return keys;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(env.API_KEYS_JSON);
+  } catch {
+    throw new Error('API_KEYS_JSON must be valid JSON.');
+  }
+  const shape = 'API_KEYS_JSON must be an array of {key, subject?, scopes?}.';
+  if (!Array.isArray(parsed)) throw new Error(shape);
+  for (const e of parsed as Array<Record<string, unknown>>) {
+    const scopesOk =
+      e?.scopes === undefined ||
+      (Array.isArray(e.scopes) && e.scopes.every((x) => typeof x === 'string'));
+    if (
+      typeof e?.key !== 'string' ||
+      !e.key ||
+      !scopesOk ||
+      !['string', 'undefined'].includes(typeof e.subject)
+    ) {
+      throw new Error(shape);
+    }
+    keys.push({
+      key: e.key,
+      subject: e.subject as string | undefined,
+      scopes: e.scopes as string[] | undefined,
+    });
+  }
+  return keys;
 }
 
 export interface OidcOptions {

@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- http and lambda templates: per-key API-key identities (`API_KEYS_JSON`, with `subject` and `scopes` per key) and a `requireScopes` helper that refuses tool calls from callers missing a scope. The `lambda` Terraform gains an `api_keys_json` variable.
+- Auth unit tests ship in both templates.
+
+### Changed
+
+- Plain `API_KEYS` and `AUTH_PROVIDER=none` now grant the `*` scope, which satisfies every scope check (previously no scopes).
+- Config files and auth providers shared by several templates now live once under `templates/_shared`.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

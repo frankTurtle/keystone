@@ -31,6 +31,13 @@ variable "api_keys" {
   sensitive   = true
 }
 
+variable "api_keys_json" {
+  description = "JSON array of {key, subject?, scopes?} when auth_provider = api-key; one identity per key."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "oidc_issuer" {
   type    = string
   default = ""
