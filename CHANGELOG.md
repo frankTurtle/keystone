@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - http and lambda templates: per-key API-key identities (`API_KEYS_JSON`, with `subject` and `scopes` per key) and a `requireScopes` helper that refuses tool calls from callers missing a scope. The `lambda` Terraform gains an `api_keys_json` variable.
