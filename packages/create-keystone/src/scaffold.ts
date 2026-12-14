@@ -112,7 +112,7 @@ export function scaffold(opts: ScaffoldOptions): void {
 }
 
 /** Pinned so generated projects are reproducible. tailwag is an individual-draft implementation (beta). */
-export const TAILWAG_VERSION = '^0.1.0';
+export const TAILWAG_VERSION = '^0.1.3';
 
 /** Adds WAG auth to a scaffolded http project: new provider files, one switch case, one dependency. */
 function applyWagOverlay(dest: string): void {
