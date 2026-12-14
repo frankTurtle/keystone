@@ -27,7 +27,11 @@ async function connect(base: string, token?: string) {
 const post = (base: string, headers: Record<string, string> = {}) =>
   fetch(`${base}/mcp`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...headers,
+    },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
   });
 
@@ -58,6 +62,20 @@ describe('api-key auth', () => {
     expect((await post(base, { authorization: 'Bearer nope' })).status).toBe(401);
     const client = await connect(base, 'secret');
     expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+  });
+});
+
+describe('api-key identities', () => {
+  it('reports each key as its own caller with its own scopes', async () => {
+    const base = await start(
+      apiKeyAuth([{ key: 'alice-key', subject: 'alice', scopes: ['notes:read'] }, 'admin-key']),
+    );
+    const whoami = async (key: string) => {
+      const res = await (await connect(base, key)).callTool({ name: 'whoami', arguments: {} });
+      return JSON.parse((res.content as Array<{ text: string }>)[0].text);
+    };
+    expect(await whoami('alice-key')).toEqual({ subject: 'alice', scopes: ['notes:read'] });
+    expect(await whoami('admin-key')).toEqual({ subject: 'api-key', scopes: ['*'] });
   });
 });
 

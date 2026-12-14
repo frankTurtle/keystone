@@ -53,6 +53,7 @@ resource "aws_lambda_function" "mcp" {
     variables = {
       AUTH_PROVIDER       = var.auth_provider
       API_KEYS            = var.api_keys
+      API_KEYS_JSON       = var.api_keys_json
       OIDC_ISSUER         = local.oidc_issuer
       OIDC_AUDIENCE       = local.oidc_audience
       OIDC_JWKS_URI       = local.oidc_jwks_uri
