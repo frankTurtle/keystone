@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-17
+
+### Security
+
+- All templates move to `zod@^4.6.6`, which fixes GHSA-mrhx-c7xc-m3w5 (memory exhaustion when validating oversized constrained collections; no zod 3.x release has the fix). The MCP SDK already accepts zod 4.
+
+### Changed
+
+- Template dev dependencies move to `vitest@^5.1.2` (fixes GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8) and, in the lambda template, `esbuild@^0.28.2` (required by vitest 5's vite peer). A fresh scaffold of every template now passes `npm audit` with no findings.
+- Dependabot now also watches the lambda template.
+- README: M8ven verified badge (#46).
+
 ## [0.5.2] - 2026-12-14
 
 ### Changed
