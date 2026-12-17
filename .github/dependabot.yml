@@ -18,6 +18,7 @@ updates:
       - /
       - /packages/create-keystone/templates/basic
       - /packages/create-keystone/templates/http
+      - /packages/create-keystone/templates/lambda
     schedule:
       interval: weekly
     commit-message:
