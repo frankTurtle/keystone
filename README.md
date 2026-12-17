@@ -3,6 +3,7 @@
 [![CI](https://github.com/frankTurtle/keystone/actions/workflows/ci.yml/badge.svg)](https://github.com/frankTurtle/keystone/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/create-keystone.svg)](https://www.npmjs.com/package/create-keystone)
 [![license](https://img.shields.io/github/license/frankTurtle/keystone.svg)](LICENSE)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/frankturtle-keystone-stcw4a?variant=verified&v=18e1f179d15178a059d6a8e710e25318)](https://m8ven.ai/mcp/frankturtle-keystone-stcw4a?s=readme)
 
 Make a working [MCP](https://modelcontextprotocol.io) server with one command.
 
