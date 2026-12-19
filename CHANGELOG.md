@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+Three MCP gaps closed: every tool call carries a session ID and is audited, long-running tools run as MCP tasks with a blocking fallback, and agents can call other agents over plain MCP with workload identity instead of shared keys.
+
 ### Added
 
 - Per-call audit in every template (`src/audit.ts`): each tool call is logged as one JSON line with its session ID, caller subject, scopes, tool tags and policy decision (never its arguments). The stateless http and lambda servers issue their own `Mcp-Session-Id` and clients echo it back; stdio uses one ID per process.
