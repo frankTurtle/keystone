@@ -1,6 +1,6 @@
 import { createServer as createNodeServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { SESSION_ID_KEY, sessionIdFor } from './audit.js';
+import { authInfoFor, sessionIdFor } from './audit.js';
 import { AuthError, type AuthProvider } from './auth/index.js';
 import { createServer } from './server.js';
 
@@ -76,14 +76,7 @@ export function createHttpServer({ auth, publicUrl, allowedOrigins = [] }: HttpO
     res.setHeader('mcp-session-id', sessionId);
 
     // The SDK exposes `req.auth` to tools as `extra.authInfo`; the audit layer reads the session from it.
-    Object.assign(req, {
-      auth: {
-        token: token ?? '',
-        clientId: identity.subject,
-        scopes: identity.scopes,
-        extra: { [SESSION_ID_KEY]: sessionId },
-      },
-    });
+    Object.assign(req, { auth: authInfoFor(token, identity, sessionId) });
 
     // A fresh server per request keeps requests isolated; tool registration is cheap.
     const server = createServer();

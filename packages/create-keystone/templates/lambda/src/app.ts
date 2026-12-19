@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { SESSION_ID_KEY, sessionIdFor } from './audit.js';
+import { authInfoFor, sessionIdFor } from './audit.js';
 import { AuthError, type AuthProvider } from './auth/index.js';
 import { createServer } from './server.js';
 
@@ -63,12 +63,7 @@ export function createApp({ auth, allowedOrigins = [] }: AppOptions) {
     });
     await server.connect(transport);
     const res = await transport.handleRequest(req, {
-      authInfo: {
-        token: token ?? '',
-        clientId: identity.subject,
-        scopes: identity.scopes,
-        extra: { [SESSION_ID_KEY]: sessionId },
-      },
+      authInfo: authInfoFor(token, identity, sessionId),
     });
     // Stateless transport issues no session ID, so hand out ours; clients send it back.
     res.headers.set('mcp-session-id', sessionId);

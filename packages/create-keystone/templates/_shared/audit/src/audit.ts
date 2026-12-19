@@ -43,6 +43,20 @@ export function sessionIdFor(header: string | null | undefined): string | undefi
   return VALID_SESSION_ID.test(header) ? header : undefined;
 }
 
+/** What the HTTP layers hand the SDK as `extra.authInfo`: the verified caller plus the session. */
+export function authInfoFor(
+  token: string | undefined,
+  identity: { subject: string; scopes: string[] },
+  sessionId: string,
+): AuthInfo {
+  return {
+    token: token ?? '',
+    clientId: identity.subject,
+    scopes: identity.scopes,
+    extra: { [SESSION_ID_KEY]: sessionId },
+  };
+}
+
 export interface ToolCall {
   sessionId: string;
   tool: string;
@@ -58,19 +72,14 @@ export type Decision = { action: 'allow' } | { action: 'flag' | 'deny'; reason: 
 /** Decide what happens to a call. Runs before the tool handler. */
 export type Policy = (call: ToolCall) => Decision | Promise<Decision>;
 
-export interface AuditRecord {
+export type AuditRecord = Omit<ToolCall, 'history'> & {
   type: 'audit';
   time: string;
-  sessionId: string;
-  tool: string;
-  tags: string[];
-  subject: string;
-  scopes: string[];
   decision: Decision['action'];
   reason?: string;
   outcome: 'ok' | 'error' | 'denied';
   durationMs: number;
-}
+};
 
 /**
  * Remembers which tags each session has used. The in-memory default works for stdio and for one
@@ -140,21 +149,31 @@ export function auditFromEnv(env: NodeJS.ProcessEnv = process.env): AuditOptions
 
 type Extra = { authInfo?: AuthInfo; sessionId?: string };
 type Handler = (...args: unknown[]) => CallToolResult | Promise<CallToolResult>;
+type Register = (
+  name: string,
+  config: { _meta?: Record<string, unknown> },
+  handler: Handler,
+) => unknown;
+
+let envDefaults: AuditOptions | undefined;
 
 /**
- * Audit every tool registered on `server` from now on. Call it before registering tools.
+ * Audit every tool registered on `server` with `registerTool` from now on (the deprecated
+ * `server.tool()` is not covered). Call it before registering tools.
+ *
+ * Without `opts`, settings come from the environment, read once per process so the session store
+ * outlives the per-request servers of the HTTP templates.
  *
  * The session ID is the transport's, else the one the HTTP layer put in `authInfo.extra`, else one
  * generated for this server instance (a stdio process is one session).
  */
-export function withAudit(server: McpServer, opts: AuditOptions = {}): McpServer {
+export function withAudit(
+  server: McpServer,
+  opts: AuditOptions = (envDefaults ??= auditFromEnv()),
+): McpServer {
   const { policy = allowAll, store = memoryStore(), sink = stderrSink } = opts;
-  const fallbackSessionId = randomUUID();
-  const register = server.registerTool.bind(server) as (
-    name: string,
-    config: { _meta?: Record<string, unknown> },
-    handler: Handler,
-  ) => unknown;
+  let fallbackSessionId: string | undefined;
+  const register = server.registerTool.bind(server) as Register;
 
   const audited =
     (tool: string, toolTags: string[], handler: Handler): Handler =>
@@ -165,22 +184,23 @@ export function withAudit(server: McpServer, opts: AuditOptions = {}): McpServer
       const sessionId =
         extra.sessionId ??
         (info?.extra?.[SESSION_ID_KEY] as string | undefined) ??
-        fallbackSessionId;
-      const subject = info?.clientId ?? 'anonymous';
-      const scopes = info?.scopes ?? [];
+        (fallbackSessionId ??= randomUUID());
+      // Same caller defaults as identityOf in auth/scopes.ts (not imported: basic has no auth layer).
+      const call = {
+        sessionId,
+        tool,
+        tags: toolTags,
+        subject: info?.clientId ?? 'anonymous',
+        scopes: info?.scopes ?? [],
+      };
       // Keyed by caller too, so one principal can never read or taint another's session.
-      const key = `${subject}\n${sessionId}`;
-      const history = await store.history(key);
-      const decision = await policy({ sessionId, tool, tags: toolTags, subject, scopes, history });
+      const key = `${call.subject}\n${sessionId}`;
+      const decision = await policy({ ...call, history: await store.history(key) });
       const log = (outcome: AuditRecord['outcome']) =>
         sink({
           type: 'audit',
           time: new Date(start).toISOString(),
-          sessionId,
-          tool,
-          tags: toolTags,
-          subject,
-          scopes,
+          ...call,
           decision: decision.action,
           ...(decision.action === 'allow' ? {} : { reason: decision.reason }),
           outcome,
@@ -203,14 +223,11 @@ export function withAudit(server: McpServer, opts: AuditOptions = {}): McpServer
       }
     };
 
-  server.registerTool = ((
-    name: string,
-    config: { _meta?: Record<string, unknown> },
-    handler: Handler,
-  ) => {
+  const patched: Register = (name, config, handler) => {
     const raw = config._meta?.[TAGS_META_KEY];
     const toolTags = Array.isArray(raw) ? raw.map(String) : [];
     return register(name, config, audited(name, toolTags, handler));
-  }) as typeof server.registerTool;
+  };
+  server.registerTool = patched as typeof server.registerTool;
   return server;
 }
