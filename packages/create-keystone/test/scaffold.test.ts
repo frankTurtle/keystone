@@ -78,6 +78,16 @@ describe('scaffold', () => {
         'src/config.ts',
         'src/audit.ts',
       ],
+      agent: [
+        'tsconfig.json',
+        'src/auth/providers.ts',
+        'src/config.ts',
+        // From the http template it extends, then its own files on top.
+        'src/http.ts',
+        'test/http.test.ts',
+        'src/peers.ts',
+        'test/agent.test.ts',
+      ],
     };
     for (const [template, files] of Object.entries(expected)) {
       const dir = tmp('t');
@@ -103,6 +113,18 @@ describe('scaffold', () => {
     const [, major, minor] = /hashicorp\/aws",\s*version = "~> (\d+)\.(\d+)"/.exec(versions) ?? [];
     expect(Number(major) * 1000 + Number(minor)).toBeGreaterThanOrEqual(6028);
   });
+  it('agent overrides the http files it extends', () => {
+    const dir = tmp('a');
+    scaffold({ targetDir: dir, name: 'a', template: 'agent', auth: 'api-key' });
+    const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
+    expect(read('src/server.ts')).toContain("'delegate'");
+    expect(read('README.md')).toContain('agent template');
+    expect(read('.env.example')).toMatch(/^AUTH_PROVIDER=api-key$/m);
+    expect(read('.env.example')).toMatch(/^# PEERS_JSON=/m);
+    expect(() =>
+      scaffold({ targetDir: tmp('w'), name: 'w', template: 'agent', auth: 'wag' }),
+    ).toThrow(/http template/);
+  });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
   });
@@ -125,7 +147,7 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     run('run', 'lint');
   });
 
-  it.each(['http', 'lambda'])(
+  it.each(['http', 'lambda', 'agent'])(
     '%s template builds with generated API tools',
     { timeout: 300_000 },
     async (template) => {

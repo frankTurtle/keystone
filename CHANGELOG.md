@@ -10,6 +10,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Tool tags via `_meta: tags('sensitive-read' | 'egress' | ...)`, visible to clients in `tools/list`.
 - Policy hook with a built-in rule that flags (`AUDIT_POLICY=flag`, the default) or denies (`deny`) an egress call after a sensitive read in the same session. Pluggable `Policy` and `SessionStore`; the lambda template adds an `audit_policy` Terraform variable.
 - `basic` and `http` templates: `long_job`, an example long-running tool that runs as an MCP task (2025-11-25 experimental tasks: `tasks/get`, `tasks/result`, `tasks/list`, `tasks/cancel`) on clients that support tasks, and blocks until done on clients that don't. Tasks are scoped to the caller's identity and kept in memory for at most an hour. Not in the `lambda` template, which would need a durable task store. Task tools registered with `registerToolTask` are audited too, when the task is created; a denied call becomes a failed task.
+- `agent` template: an MCP server that is also an MCP client, for agent-to-agent setups over plain MCP. Built on the http template (same BYOA auth), it adds `list_peers` and `delegate` tools that call other MCP servers configured in `PEERS_JSON`. The agent authenticates to each peer with its own token (no token passthrough), callers need a per-peer `delegate:<name>` scope by default, and each peer can allow-list its tools.
 
 ## [0.5.3] - 2026-12-17
 

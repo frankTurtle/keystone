@@ -40,7 +40,7 @@ describe('http server', () => {
   it('serves tools without auth', async () => {
     const client = await connect(await start(noAuth()));
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toContain('add');
+    expect(tools.map((t) => t.name)).toContain('whoami');
   });
 
   it('keeps MCP tasks across stateless requests', async () => {
