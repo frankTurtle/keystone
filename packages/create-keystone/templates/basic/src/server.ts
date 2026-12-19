@@ -1,12 +1,15 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { withAudit } from './audit.js';
 
 /**
  * Build the server. Transport-agnostic: index.ts attaches stdio,
  * and tests attach an in-memory transport.
  */
 export function createServer(): McpServer {
-  const server = new McpServer({ name: '{{name}}', version: '0.1.0' });
+  // Every tool registered below is audited: session ID, caller, scopes, tags, policy decision.
+  // Tag your own tools with `_meta: tags('sensitive-read')` or `_meta: tags('egress')` (see audit.ts).
+  const server = withAudit(new McpServer({ name: '{{name}}', version: '0.1.0' }));
 
   server.registerTool(
     'echo',

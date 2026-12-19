@@ -45,6 +45,9 @@ describe('app', () => {
     await client.connect(transport);
     closers.push(() => void client.close());
     expect((await client.listTools()).tools.map((t) => t.name)).toContain('add');
+    // Stateless, so the app issues the session ID itself and the client echoes it back.
+    expect(transport.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await post(app, { authorization: 'Bearer k', 'mcp-session-id': 'not valid' })).status).toBe(400);
   });
 });
 

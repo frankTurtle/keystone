@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
@@ -47,6 +47,28 @@ describe('http server', () => {
     expect((await fetch(`${base}/healthz`)).status).toBe(200);
     expect((await fetch(`${base}/nope`)).status).toBe(404);
     expect((await fetch(`${base}/mcp`)).status).toBe(405);
+  });
+
+  it('issues a session ID that the client sends back, and audits calls under it', async () => {
+    const base = await start(noAuth());
+    const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`));
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(transport);
+    closers.push(() => void client.close());
+    const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await client.callTool({ name: 'add', arguments: { a: 1, b: 2 } });
+      await client.callTool({ name: 'echo', arguments: { text: 'hi' } });
+      const records = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(transport.sessionId).toBeTruthy();
+      expect(records.map((r) => [r.tool, r.sessionId])).toEqual([
+        ['add', transport.sessionId],
+        ['echo', transport.sessionId],
+      ]);
+    } finally {
+      logs.mockRestore();
+    }
+    expect((await post(base, { 'mcp-session-id': 'not valid' })).status).toBe(400);
   });
 
   it('rejects browser origins that are not allowed', async () => {
