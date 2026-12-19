@@ -14,6 +14,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - WAG in the agent template: `--wag` / `--auth wag` now works with `agent` (callers sign in with Workload Authorization Grants), and a peer configured with `"wag": {}` gets a short-lived, peer-restricted token from a grant instead of a static key. The agent can be its own grant issuer (`WAG_GRANT_JWK` + `PUBLIC_URL`: it signs grants and publishes its key at `/.well-known/openid-configuration` and `/jwks.json`, so peers just add its URL to `WAG_ISSUERS`), or take grants from your platform (`WAG_GRANT_COMMAND` or a `grants` function).
 - http template: `src/routes.ts`, a place for public routes that need no auth (the agent uses it for its issuer documents).
 
+### Fixed
+
+- `--wag` projects now accept grants from Claude Managed Agents. Their `typ` header is `oauth-wag+jwt`, and tailwag's default only accepted `tailwag+jwt`, so real Anthropic grants were refused with `invalid_grant`. Both are accepted now; other JWTs are still refused.
+
 ## [0.5.3] - 2026-12-17
 
 ### Security
