@@ -116,14 +116,15 @@ describe('scaffold', () => {
   it('agent overrides the http files it extends', () => {
     const dir = tmp('a');
     scaffold({ targetDir: dir, name: 'a', template: 'agent', auth: 'api-key' });
-    const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
+    const read = (f: string, root = dir) => fs.readFileSync(path.join(root, f), 'utf8');
     expect(read('src/server.ts')).toContain("'delegate'");
     expect(read('README.md')).toContain('agent template');
     expect(read('.env.example')).toMatch(/^AUTH_PROVIDER=api-key$/m);
     expect(read('.env.example')).toMatch(/^# PEERS_JSON=/m);
-    expect(() =>
-      scaffold({ targetDir: tmp('w'), name: 'w', template: 'agent', auth: 'wag' }),
-    ).toThrow(/http template/);
+    const wag = tmp('w');
+    scaffold({ targetDir: wag, name: 'w', template: 'agent', auth: 'wag' });
+    expect(read('src/auth/index.ts', wag)).toContain("case 'wag'");
+    expect(read('src/server.ts', wag)).toContain("'delegate'");
   });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
@@ -183,7 +184,7 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
 });
 
 describe('wag and auth options', () => {
-  it('adds WAG auth to the http template only', () => {
+  it('adds WAG auth to the http-based templates only', () => {
     const dir = path.join(tmp(), 'wag-app');
     scaffold({ targetDir: dir, name: 'wag-app', template: 'http', wag: true });
     const index = fs.readFileSync(path.join(dir, 'src/auth/index.ts'), 'utf8');
@@ -198,7 +199,7 @@ describe('wag and auth options', () => {
     expect(pkg.dependencies['tailwag']).toBe(TAILWAG_VERSION);
     expect(() =>
       scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template: 'basic', wag: true }),
-    ).toThrow(/http template/);
+    ).toThrow(/not available/);
   });
 
   it('does not add WAG unless asked', () => {
@@ -234,7 +235,7 @@ describe('wag and auth options', () => {
       scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template, auth });
     expect(t('lambda', 'none')).toThrow(/not available/);
     expect(t('basic', 'oidc')).toThrow(/no auth/);
-    expect(t('lambda', 'wag')).toThrow(/http template/);
+    expect(t('lambda', 'wag')).toThrow(/not available/);
     expect(() =>
       scaffold({
         targetDir: path.join(tmp(), 'c'),

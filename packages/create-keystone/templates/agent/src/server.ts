@@ -3,9 +3,20 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { registerApiTools } from './api-tools.js';
 import { hasScopes, identityOf } from './auth/index.js';
-import { allowsTool, callPeerTool, peerTimeoutFromEnv, peersFromEnv, withPeer, type Peer } from './peers.js';
+import { grantCommandFromEnv, type GrantSource } from './peer-wag.js';
+import {
+  allowsTool,
+  callPeerTool,
+  peerTimeoutFromEnv,
+  peersFromEnv,
+  withPeer,
+  type Peer,
+} from './peers.js';
 
-const fail = (text: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text }] });
+const fail = (text: string): CallToolResult => ({
+  isError: true,
+  content: [{ type: 'text', text }],
+});
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const json = (value: unknown): CallToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
@@ -16,6 +27,8 @@ export interface AgentOptions {
   peers?: Peer[];
   /** Per-call timeout for peers, in ms. Default: PEER_TIMEOUT_MS or 30000. */
   timeout?: number;
+  /** Where grants come from, for peers with `wag`. Default: WAG_GRANT_COMMAND. */
+  grants?: GrantSource;
 }
 
 /**
@@ -27,10 +40,16 @@ export interface AgentOptions {
 // process before it serves anything.
 const envPeers = peersFromEnv();
 const envTimeout = peerTimeoutFromEnv();
+const envGrants = grantCommandFromEnv();
 
-export function createServer({ peers = envPeers, timeout = envTimeout }: AgentOptions = {}): McpServer {
+export function createServer({
+  peers = envPeers,
+  timeout = envTimeout,
+  grants = envGrants,
+}: AgentOptions = {}): McpServer {
   const server = new McpServer({ name: '{{name}}', version: '0.1.0' });
   const byName = new Map(peers.map((p) => [p.name, p]));
+  const peerOptions = { timeout, grants };
 
   server.registerTool(
     'whoami',
@@ -42,7 +61,8 @@ export function createServer({ peers = envPeers, timeout = envTimeout }: AgentOp
     'list_peers',
     {
       title: 'List peers',
-      description: 'List the agents (MCP servers) you may delegate to, with the tools each one offers.',
+      description:
+        'List the agents (MCP servers) you may delegate to, with the tools each one offers.',
       annotations: { readOnlyHint: true },
     },
     async (extra) => {
@@ -51,12 +71,18 @@ export function createServer({ peers = envPeers, timeout = envTimeout }: AgentOp
       const listed = await Promise.all(
         visible.map(async (peer) => {
           try {
-            const { tools } = await withPeer(peer, (client) => client.listTools(undefined, { timeout }));
+            const { tools } = await withPeer(peer, peerOptions, (client) =>
+              client.listTools(undefined, { timeout }),
+            );
             return {
               name: peer.name,
               tools: tools
                 .filter((t) => allowsTool(peer, t.name))
-                .map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+                .map((t) => ({
+                  name: t.name,
+                  description: t.description,
+                  inputSchema: t.inputSchema,
+                })),
             };
           } catch (err) {
             return { name: peer.name, error: message(err) };
@@ -71,10 +97,11 @@ export function createServer({ peers = envPeers, timeout = envTimeout }: AgentOp
     'delegate',
     {
       title: 'Delegate',
-      description: 'Run a tool on another agent and return its result. Call list_peers first to see what each one offers.',
+      description:
+        'Run a tool on another agent and return its result. Call list_peers first to see what each one offers.',
       inputSchema: {
         peer: z.string().describe('Peer name, from list_peers'),
-        tool: z.string().describe("Tool to run on the peer"),
+        tool: z.string().describe('Tool to run on the peer'),
         arguments: z.record(z.string(), z.unknown()).default({}).describe("The tool's arguments"),
       },
       annotations: { openWorldHint: true },
@@ -82,10 +109,11 @@ export function createServer({ peers = envPeers, timeout = envTimeout }: AgentOp
     async ({ peer: name, tool, arguments: args }, extra) => {
       const peer = byName.get(name);
       // Unknown and forbidden peers get the same answer, so callers cannot probe for peer names.
-      if (!peer || !hasScopes(identityOf(extra), peer.scopes)) return fail(`No peer named "${name}".`);
+      if (!peer || !hasScopes(identityOf(extra), peer.scopes))
+        return fail(`No peer named "${name}".`);
       if (!allowsTool(peer, tool)) return fail(`Peer "${name}" does not allow tool "${tool}".`);
       try {
-        return await callPeerTool(peer, tool, args, timeout);
+        return await callPeerTool(peer, tool, args, peerOptions);
       } catch (err) {
         return fail(`Peer "${name}" failed: ${message(err)}`);
       }

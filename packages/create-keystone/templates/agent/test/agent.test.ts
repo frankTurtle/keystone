@@ -3,30 +3,68 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import { apiKeyAuth } from '../src/auth/index.js';
+import { AuthError, apiKeyAuth, type AuthProvider } from '../src/auth/index.js';
 import { createHttpServer } from '../src/http.js';
+import { grantCommandFromEnv, type GrantSource } from '../src/peer-wag.js';
 import { peersFromEnv, type Peer } from '../src/peers.js';
 import { createServer } from '../src/server.js';
 
 const closers: Array<() => void> = [];
 afterEach(() => closers.splice(0).forEach((close) => close()));
 
-/** A downstream agent over real HTTP that only accepts `peer-key`. It runs this template too. */
-async function startPeer() {
-  const server = createHttpServer({ auth: apiKeyAuth(['peer-key']) });
+async function listen(auth: AuthProvider) {
+  const server = createHttpServer({ auth });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   closers.push(() => server.close());
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/** A downstream agent over real HTTP that only accepts `peer-key`. It runs this template too. */
+async function startPeer() {
+  return `${await listen(apiKeyAuth(['peer-key']))}/mcp`;
+}
+
+/**
+ * A downstream agent with a minimal WAG authorization server in front: it publishes metadata,
+ * trades any grant at POST /token for `tok-<n>`, and accepts only those tokens.
+ */
+async function startWagPeer(advertisedIssuer?: string) {
+  const exchanges: Array<Record<string, string>> = [];
+  const send = (res: import('node:http').ServerResponse, body: unknown) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const base = await listen({
+    name: 'test-wag',
+    async handleRequest(req, res, url) {
+      if (url.pathname === '/.well-known/oauth-authorization-server') {
+        const origin = `http://${req.headers.host}`;
+        send(res, { issuer: advertisedIssuer ?? origin, token_endpoint: `${origin}/token` });
+        return true;
+      }
+      if (url.pathname !== '/token') return false;
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      exchanges.push(Object.fromEntries(new URLSearchParams(body)));
+      send(res, { access_token: `tok-${exchanges.length}`, token_type: 'Bearer', expires_in: 300 });
+      return true;
+    },
+    async verify(token) {
+      if (!token?.startsWith('tok-')) throw new AuthError('Invalid token.');
+      return { subject: 'wag-agent', scopes: ['*'] };
+    },
+  });
+  return { base, url: `${base}/mcp`, exchanges };
 }
 
 /** Connect to an agent in memory, as a caller with `scopes`. */
-async function connect(peers: Peer[], scopes = ['*']) {
+async function connect(peers: Peer[], scopes = ['*'], grants?: GrantSource) {
   const authInfo: AuthInfo = { token: 't', clientId: 'caller', scopes };
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   // Stand in for http.ts, which attaches the verified caller to each request.
   const send = clientSide.send.bind(clientSide);
   clientSide.send = (message, options) => send(message, { ...options, authInfo });
-  await createServer({ peers, timeout: 5_000 }).connect(serverSide);
+  await createServer({ peers, timeout: 5_000, grants }).connect(serverSide);
   const client = new Client({ name: 'test', version: '0.0.0' });
   await client.connect(clientSide);
   closers.push(() => void client.close());
@@ -42,6 +80,11 @@ const peer = (url: string, extra: Partial<Peer> = {}): Peer => ({
   token: 'peer-key',
   scopes: ['delegate:helper'],
   ...extra,
+});
+
+const wagPeer = (url: string, wag: Peer['wag'] = {}): Peer => ({
+  ...peer(url, { wag }),
+  token: undefined,
 });
 
 describe('agent', () => {
@@ -82,6 +125,52 @@ describe('agent', () => {
   });
 });
 
+describe('wag peers', () => {
+  it('exchanges one grant for a peer-restricted token and reuses it', async () => {
+    const peerServer = await startWagPeer();
+    const requests: Parameters<GrantSource>[0][] = [];
+    const grants: GrantSource = async (request) => {
+      requests.push(request);
+      return 'signed-grant';
+    };
+    const client = await connect([wagPeer(peerServer.url, { scope: 'mcp' })], ['*'], grants);
+    expect(JSON.parse(text(await delegate(client)))).toEqual({
+      subject: 'wag-agent',
+      scopes: ['*'],
+    });
+    await delegate(client);
+    // The grant names the peer's issuer, and the token is asked for the peer's MCP URL only.
+    expect(requests).toEqual([
+      { audience: peerServer.base, resource: peerServer.url, scope: 'mcp' },
+    ]);
+    expect(peerServer.exchanges).toEqual([
+      {
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: 'signed-grant',
+        resource: peerServer.url,
+        scope: 'mcp',
+      },
+    ]);
+  });
+
+  it('refuses a peer that names an issuer on another origin', async () => {
+    const peerServer = await startWagPeer('https://other.example');
+    const client = await connect([wagPeer(peerServer.url)], ['*'], async () => 'signed-grant');
+    const res = await delegate(client);
+    expect(res.isError).toBe(true);
+    expect(text(res)).toMatch(/another origin/);
+    expect(peerServer.exchanges).toEqual([]);
+  });
+
+  it('runs WAG_GRANT_COMMAND with the audience filled in', async () => {
+    const source = grantCommandFromEnv({ WAG_GRANT_COMMAND: 'echo grant-for {aud}' });
+    expect(
+      await source?.({ audience: 'https://peer.test', resource: 'https://peer.test/mcp' }),
+    ).toBe('grant-for https://peer.test');
+    expect(grantCommandFromEnv({})).toBeUndefined();
+  });
+});
+
 describe('peersFromEnv', () => {
   it('parses peers and defaults each one to its own delegate scope', () => {
     const env = { PEERS_JSON: '[{"name":"notes","url":"https://notes.example.com/mcp"}]' };
@@ -94,6 +183,8 @@ describe('peersFromEnv', () => {
   it('rejects bad JSON, bad URLs and duplicate names', () => {
     expect(() => peersFromEnv({ PEERS_JSON: '{' })).toThrow(/not valid JSON/);
     expect(() => peersFromEnv({ PEERS_JSON: '[{"name":"a","url":"nope"}]' })).toThrow(/url/);
+    const both = '[{"name":"a","url":"https://a.test/mcp","token":"t","wag":{}}]';
+    expect(() => peersFromEnv({ PEERS_JSON: both })).toThrow(/not both/);
     const dup = '[{"name":"a","url":"https://a.test/mcp"},{"name":"a","url":"https://b.test/mcp"}]';
     expect(() => peersFromEnv({ PEERS_JSON: dup })).toThrow(/unique/);
   });
