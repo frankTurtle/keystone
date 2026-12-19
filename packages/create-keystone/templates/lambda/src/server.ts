@@ -1,13 +1,19 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { auditFromEnv, withAudit, type AuditOptions } from './audit.js';
 import { registerApiTools } from './api-tools.js';
 import { identityOf } from './auth/index.js';
+
+/** Read once per process, so the session store outlives each per-request server. */
+const defaultAudit = auditFromEnv();
 
 /**
  * Build the server. Transport-agnostic: app.ts attaches streamable HTTP.
  */
-export function createServer(): McpServer {
-  const server = new McpServer({ name: '{{name}}', version: '0.1.0' });
+export function createServer(audit: AuditOptions = defaultAudit): McpServer {
+  // Every tool registered below is audited: session ID, caller, scopes, tags, policy decision.
+  // Tag your own tools with `_meta: tags('sensitive-read')` or `_meta: tags('egress')` (see audit.ts).
+  const server = withAudit(new McpServer({ name: '{{name}}', version: '0.1.0' }), audit);
 
   server.registerTool(
     'echo',

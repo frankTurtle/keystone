@@ -8,9 +8,9 @@ export const DEFAULT_DESCRIPTION = 'An MCP server.';
 
 /** Files shared between templates live in `templates/_shared/<layer>` and are copied in first. */
 const SHARED_LAYERS: Record<string, string[]> = {
-  basic: ['base'],
-  http: ['base', 'auth'],
-  lambda: ['base', 'auth'],
+  basic: ['base', 'audit'],
+  http: ['base', 'auth', 'audit'],
+  lambda: ['base', 'auth', 'audit'],
 };
 
 /** Auth providers each template can be scaffolded with (`--auth`). The first is the template's default. */

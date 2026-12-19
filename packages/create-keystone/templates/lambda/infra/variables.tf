@@ -59,6 +59,16 @@ variable "allowed_origins" {
   default     = ""
 }
 
+variable "audit_policy" {
+  description = "What to do with an egress tool call after a sensitive read in the same session: flag, deny or off."
+  type        = string
+  default     = "flag"
+  validation {
+    condition     = contains(["flag", "deny", "off"], var.audit_policy)
+    error_message = "audit_policy must be flag, deny or off."
+  }
+}
+
 variable "log_retention_days" {
   type    = number
   default = 7

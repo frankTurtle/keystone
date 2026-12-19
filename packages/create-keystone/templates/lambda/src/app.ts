@@ -1,4 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { SESSION_ID_KEY, sessionIdFor } from './audit.js';
 import { AuthError, type AuthProvider } from './auth/index.js';
 import { createServer } from './server.js';
 
@@ -51,6 +52,9 @@ export function createApp({ auth, allowedOrigins = [] }: AppOptions) {
       return json(401, { error: err.message }, { 'www-authenticate': challenge });
     }
 
+    const sessionId = sessionIdFor(req.headers.get('mcp-session-id'));
+    if (!sessionId) return json(400, { error: 'Invalid Mcp-Session-Id.' });
+
     // A fresh server per request keeps requests isolated; tool registration is cheap.
     const server = createServer();
     const transport = new WebStandardStreamableHTTPServerTransport({
@@ -58,8 +62,16 @@ export function createApp({ auth, allowedOrigins = [] }: AppOptions) {
       enableJsonResponse: true,
     });
     await server.connect(transport);
-    return transport.handleRequest(req, {
-      authInfo: { token: token ?? '', clientId: identity.subject, scopes: identity.scopes },
+    const res = await transport.handleRequest(req, {
+      authInfo: {
+        token: token ?? '',
+        clientId: identity.subject,
+        scopes: identity.scopes,
+        extra: { [SESSION_ID_KEY]: sessionId },
+      },
     });
+    // Stateless transport issues no session ID, so hand out ours; clients send it back.
+    res.headers.set('mcp-session-id', sessionId);
+    return res;
   };
 }

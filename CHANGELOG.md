@@ -4,6 +4,12 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Per-call audit in every template (`src/audit.ts`): each tool call is logged as one JSON line with its session ID, caller subject, scopes, tool tags and policy decision (never its arguments). The stateless http and lambda servers issue their own `Mcp-Session-Id` and clients echo it back; stdio uses one ID per process.
+- Tool tags via `_meta: tags('sensitive-read' | 'egress' | ...)`, visible to clients in `tools/list`.
+- Policy hook with a built-in rule that flags (`AUDIT_POLICY=flag`, the default) or denies (`deny`) an egress call after a sensitive read in the same session. Pluggable `Policy` and `SessionStore`; the lambda template adds an `audit_policy` Terraform variable.
+
 ## [0.5.3] - 2026-12-17
 
 ### Security

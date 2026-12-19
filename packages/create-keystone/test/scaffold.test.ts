@@ -52,13 +52,21 @@ describe('scaffold', () => {
   });
   it('layers shared files into every template that needs them', () => {
     const expected: Record<string, string[]> = {
-      basic: ['tsconfig.json', 'eslint.config.js', '.prettierrc.json', 'vitest.config.ts'],
+      basic: [
+        'tsconfig.json',
+        'eslint.config.js',
+        '.prettierrc.json',
+        'vitest.config.ts',
+        'src/audit.ts',
+        'test/audit.test.ts',
+      ],
       http: [
         'tsconfig.json',
         'src/api-tools.ts',
         'src/auth/providers.ts',
         'src/auth/types.ts',
         'src/config.ts',
+        'src/audit.ts',
       ],
       lambda: [
         'tsconfig.json',
@@ -66,6 +74,7 @@ describe('scaffold', () => {
         'src/auth/providers.ts',
         'src/auth/types.ts',
         'src/config.ts',
+        'src/audit.ts',
       ],
     };
     for (const [template, files] of Object.entries(expected)) {

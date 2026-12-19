@@ -59,6 +59,7 @@ resource "aws_lambda_function" "mcp" {
       OIDC_JWKS_URI       = local.oidc_jwks_uri
       ALLOWED_ORIGINS     = var.allowed_origins
       OIDC_AUDIENCE_CLAIM = var.create_cognito ? "client_id" : "aud"
+      AUDIT_POLICY        = var.audit_policy
     }
   }
 
