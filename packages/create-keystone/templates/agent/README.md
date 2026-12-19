@@ -28,6 +28,11 @@ npm run inspect                  # MCP Inspector: connect to the URL above
 - `list_peers`: the peers this caller may use, and the tools each one offers (with input schemas)
 - `delegate`: run `tool` on `peer` with `arguments` and return the peer's result as-is
 - `whoami`: the authenticated caller
+- `long_job`: the example long-running tool from the http template (an MCP task where supported)
+
+Every call is audited like in the http template (`src/audit.ts`): one JSON line with the session ID,
+caller, scopes and tool tags. `delegate` is tagged `egress`, so with the default policy a delegation
+that follows a `sensitive-read` tool in the same session is flagged (`AUDIT_POLICY=deny` blocks it).
 
 A model calls `list_peers` once, then `delegate` as needed. To give it a narrower surface, write
 your own tool in `src/server.ts` that calls `callPeerTool` (from `src/peers.ts`) with fixed

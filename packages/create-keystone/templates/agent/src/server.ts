@@ -2,8 +2,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { registerApiTools } from './api-tools.js';
+import { tags, withAudit } from './audit.js';
 import { hasScopes, identityOf } from './auth/index.js';
 import { grantCommandFromEnv, type GrantSource } from './peer-wag.js';
+import { ownedTaskStore, registerTaskTools, taskOptions } from './tasks.js';
 import { envIssuer } from './wag-issuer.js';
 import {
   allowsTool,
@@ -44,14 +46,17 @@ const envGrants = grantCommandFromEnv() ?? envIssuer?.grants;
 /**
  * An MCP server that is also an MCP client: callers reach other agents (any MCP server) through it,
  * with this server's auth in front and its own credentials behind. Transport-agnostic: http.ts
- * attaches streamable HTTP.
+ * attaches streamable HTTP. `owner` (the caller's subject) scopes MCP tasks to that caller.
  */
-export function createServer({
-  peers = envPeers,
-  timeout = envTimeout,
-  grants = envGrants,
-}: AgentOptions = {}): McpServer {
-  const server = new McpServer({ name: '{{name}}', version: '0.1.0' });
+export function createServer(
+  owner: string,
+  { peers = envPeers, timeout = envTimeout, grants = envGrants }: AgentOptions = {},
+): McpServer {
+  const tasks = ownedTaskStore(owner);
+  // Audited like the http template; `delegate` is tagged egress (see the README).
+  const server = withAudit(
+    new McpServer({ name: '{{name}}', version: '0.1.0' }, taskOptions(tasks)),
+  );
   const byName = new Map(peers.map((p) => [p.name, p]));
   const peerOptions = { timeout, grants };
 
@@ -109,6 +114,7 @@ export function createServer({
         arguments: z.record(z.string(), z.unknown()).default({}).describe("The tool's arguments"),
       },
       annotations: { openWorldHint: true },
+      _meta: tags('egress'),
     },
     async ({ peer: name, tool, arguments: args }, extra) => {
       const peer = byName.get(name);
@@ -125,6 +131,7 @@ export function createServer({
   );
 
   registerApiTools(server);
+  registerTaskTools(server, tasks);
 
   return server;
 }

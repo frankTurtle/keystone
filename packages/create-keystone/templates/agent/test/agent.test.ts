@@ -11,6 +11,7 @@ import {
   generateKeyPair,
   jwtVerify,
 } from 'jose';
+import { tags } from '../src/audit.js';
 import { AuthError, apiKeyAuth, type AuthProvider } from '../src/auth/index.js';
 import { createHttpServer } from '../src/http.js';
 import { grantCommandFromEnv, type GrantSource } from '../src/peer-wag.js';
@@ -73,7 +74,7 @@ async function connect(peers: Peer[], scopes = ['*'], grants?: GrantSource) {
   // Stand in for http.ts, which attaches the verified caller to each request.
   const send = clientSide.send.bind(clientSide);
   clientSide.send = (message, options) => send(message, { ...options, authInfo });
-  await createServer({ peers, timeout: 5_000, grants }).connect(serverSide);
+  await createServer('caller', { peers, timeout: 5_000, grants }).connect(serverSide);
   const client = new Client({ name: 'test', version: '0.0.0' });
   await client.connect(clientSide);
   closers.push(() => void client.close());
@@ -102,6 +103,12 @@ describe('agent', () => {
     const res = await delegate(client);
     // The peer sees the agent's key, not the caller's identity.
     expect(JSON.parse(text(res))).toEqual({ subject: 'api-key', scopes: ['*'] });
+  });
+
+  it('tags delegate as egress, so the audit policy sees data leaving', async () => {
+    const { tools } = await (await connect([])).listTools();
+    const delegateTool = tools.find((t) => t.name === 'delegate');
+    expect(delegateTool?._meta).toEqual(tags('egress'));
   });
 
   it('lists peers with only the tools they allow', async () => {

@@ -70,13 +70,14 @@ describe('http server', () => {
     closers.push(() => void client.close());
     const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await client.callTool({ name: 'add', arguments: { a: 1, b: 2 } });
-      await client.callTool({ name: 'echo', arguments: { text: 'hi' } });
+      // whoami is in every http-based template (the agent template reuses this test).
+      await client.callTool({ name: 'whoami', arguments: {} });
+      await client.callTool({ name: 'whoami', arguments: {} });
       const records = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
       expect(transport.sessionId).toBeTruthy();
       expect(records.map((r) => [r.tool, r.sessionId])).toEqual([
-        ['add', transport.sessionId],
-        ['echo', transport.sessionId],
+        ['whoami', transport.sessionId],
+        ['whoami', transport.sessionId],
       ]);
     } finally {
       logs.mockRestore();
