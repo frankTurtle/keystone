@@ -47,6 +47,9 @@ unless listed in `allowed_origins`.
 ## Limits worth knowing
 
 - Stateless JSON-response mode only: no SSE streaming or server-initiated messages.
+- No MCP tasks: Lambda freezes between invocations and each one may land on a different instance,
+  so long-running work needs a durable `TaskStore` (for example DynamoDB). The `basic` and `http`
+  templates include a `long_job` task example.
 - The Function URL is public. Auth runs inside the function, so unauthenticated traffic still costs
   invocations: set `reserved_concurrent_executions` on the function if your account limits allow,
   and use the budget alarm (`budget_email`).

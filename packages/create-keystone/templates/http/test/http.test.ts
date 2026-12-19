@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { toArrayAsync } from '@modelcontextprotocol/sdk/shared/responseMessage.js';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { apiKeyAuth, noAuth, oidcAuth, type AuthProvider } from '../src/auth/index.js';
 import { createHttpServer } from '../src/http.js';
@@ -40,6 +41,18 @@ describe('http server', () => {
     const client = await connect(await start(noAuth()));
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toContain('add');
+  });
+
+  it('keeps MCP tasks across stateless requests', async () => {
+    const client = await connect(await start(noAuth()));
+    const stream = client.experimental.tasks.callToolStream(
+      { name: 'long_job', arguments: { steps: 2, stepMs: 10 } },
+      undefined,
+      { task: { ttl: 60_000 } },
+    );
+    const types = (await toArrayAsync(stream)).map((m) => m.type);
+    expect(types[0]).toBe('taskCreated');
+    expect(types.at(-1)).toBe('result');
   });
 
   it('exposes health and rejects other paths and methods', async () => {

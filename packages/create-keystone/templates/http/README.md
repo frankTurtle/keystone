@@ -65,10 +65,22 @@ An `egress` call after a `sensitive-read` call in the same session is flagged by
 than one instance: the default store is in memory. A client that drops its session ID starts a
 new session, so treat `flag` and `deny` as guardrails against a confused agent, not a hostile one.
 
+## Long-running tools (MCP tasks)
+
+`long_job` in `src/tasks.ts` runs as an
+[MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients
+that support tasks (they poll and can cancel) and as a normal blocking call everywhere else, so you
+write the tool once. It goes through the audit like any other tool, when the task is created
+(a denied call becomes a failed task). Tasks are experimental in the spec and SDK.
+
+Callers only see their own tasks, told apart by identity subject: give each entry in `API_KEYS_JSON`
+its own `subject`. Tasks are kept in memory, so run one instance or swap in a shared `TaskStore`.
+
 ## Layout
 
 - `src/audit.ts`: per-call audit log, tool tags and policy
 - `src/server.ts`: tools, resources and prompts (transport-agnostic)
+- `src/tasks.ts`: the long-running `long_job` example (MCP tasks with a blocking fallback)
 - `src/http.ts`: streamable HTTP handler with auth and discovery metadata
 - `src/auth/`: provider interface and built-in providers
 - `src/config.ts`: typed server settings, validated at startup

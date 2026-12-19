@@ -79,7 +79,7 @@ export function createHttpServer({ auth, publicUrl, allowedOrigins = [] }: HttpO
     Object.assign(req, { auth: authInfoFor(token, identity, sessionId) });
 
     // A fresh server per request keeps requests isolated; tool registration is cheap.
-    const server = createServer();
+    const server = createServer(identity.subject);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
       void transport.close();

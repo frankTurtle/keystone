@@ -72,6 +72,7 @@ npx create-keystone init --from https://api.example.com/openapi.json
 
 - **Guardrails:** add `--guardrails --owner <github-login>` to set up [Rollcage](https://github.com/frankTurtle/rollcage) (PR risk checks, secrets guard, and rules for AI coding agents).
 - **Audit log with session IDs:** every tool call is logged with a session ID, the caller, their scopes and the tool's tags. Tag tools `sensitive-read` or `egress`, and a policy flags (or, with `AUDIT_POLICY=deny`, blocks) an egress call that follows a sensitive read in the same session.
+- **Long-running tools:** the `basic` and `http` templates include `long_job`, which runs as an [MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients that support tasks and as a normal call everywhere else.
 - **What you get:** TypeScript, ESLint, Prettier, and tests that call your server through a real MCP client.
 
 ## Contributing
