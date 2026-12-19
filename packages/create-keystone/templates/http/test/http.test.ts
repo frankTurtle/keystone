@@ -1,7 +1,8 @@
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { toArrayAsync } from '@modelcontextprotocol/sdk/shared/responseMessage.js';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { apiKeyAuth, noAuth, oidcAuth, type AuthProvider } from '../src/auth/index.js';
 import { createHttpServer } from '../src/http.js';
@@ -39,7 +40,19 @@ describe('http server', () => {
   it('serves tools without auth', async () => {
     const client = await connect(await start(noAuth()));
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toContain('add');
+    expect(tools.map((t) => t.name)).toContain('whoami');
+  });
+
+  it('keeps MCP tasks across stateless requests', async () => {
+    const client = await connect(await start(noAuth()));
+    const stream = client.experimental.tasks.callToolStream(
+      { name: 'long_job', arguments: { steps: 2, stepMs: 10 } },
+      undefined,
+      { task: { ttl: 60_000 } },
+    );
+    const types = (await toArrayAsync(stream)).map((m) => m.type);
+    expect(types[0]).toBe('taskCreated');
+    expect(types.at(-1)).toBe('result');
   });
 
   it('exposes health and rejects other paths and methods', async () => {
@@ -47,6 +60,29 @@ describe('http server', () => {
     expect((await fetch(`${base}/healthz`)).status).toBe(200);
     expect((await fetch(`${base}/nope`)).status).toBe(404);
     expect((await fetch(`${base}/mcp`)).status).toBe(405);
+  });
+
+  it('issues a session ID that the client sends back, and audits calls under it', async () => {
+    const base = await start(noAuth());
+    const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`));
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(transport);
+    closers.push(() => void client.close());
+    const logs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      // whoami is in every http-based template (the agent template reuses this test).
+      await client.callTool({ name: 'whoami', arguments: {} });
+      await client.callTool({ name: 'whoami', arguments: {} });
+      const records = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(transport.sessionId).toBeTruthy();
+      expect(records.map((r) => [r.tool, r.sessionId])).toEqual([
+        ['whoami', transport.sessionId],
+        ['whoami', transport.sessionId],
+      ]);
+    } finally {
+      logs.mockRestore();
+    }
+    expect((await post(base, { 'mcp-session-id': 'not valid' })).status).toBe(400);
   });
 
   it('rejects browser origins that are not allowed', async () => {

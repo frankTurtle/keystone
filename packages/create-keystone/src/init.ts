@@ -25,7 +25,7 @@ export async function initFromApi(opts: InitOptions): Promise<InitResult> {
   const toolsFile = path.join(opts.dir, 'src', 'api-tools.ts');
   if (!fs.existsSync(toolsFile)) {
     throw new Error(
-      `${toolsFile} not found. Run init inside a project scaffolded with the http or lambda template.`,
+      `${toolsFile} not found. Run init inside a project scaffolded with the http, lambda or agent template.`,
     );
   }
   const analysis = await analyze(opts.source, opts.fetchImpl);

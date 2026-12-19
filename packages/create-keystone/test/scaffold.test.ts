@@ -52,13 +52,23 @@ describe('scaffold', () => {
   });
   it('layers shared files into every template that needs them', () => {
     const expected: Record<string, string[]> = {
-      basic: ['tsconfig.json', 'eslint.config.js', '.prettierrc.json', 'vitest.config.ts'],
+      basic: [
+        'tsconfig.json',
+        'eslint.config.js',
+        '.prettierrc.json',
+        'vitest.config.ts',
+        'src/audit.ts',
+        'test/audit.test.ts',
+        'src/tasks.ts',
+      ],
       http: [
         'tsconfig.json',
         'src/api-tools.ts',
         'src/auth/providers.ts',
         'src/auth/types.ts',
         'src/config.ts',
+        'src/audit.ts',
+        'src/tasks.ts',
       ],
       lambda: [
         'tsconfig.json',
@@ -66,6 +76,18 @@ describe('scaffold', () => {
         'src/auth/providers.ts',
         'src/auth/types.ts',
         'src/config.ts',
+        'src/audit.ts',
+      ],
+      agent: [
+        'tsconfig.json',
+        'src/auth/providers.ts',
+        'src/config.ts',
+        // From the http template it extends, then its own files on top.
+        'src/http.ts',
+        'test/http.test.ts',
+        'src/peers.ts',
+        'src/routes.ts',
+        'test/agent.test.ts',
       ],
     };
     for (const [template, files] of Object.entries(expected)) {
@@ -92,6 +114,20 @@ describe('scaffold', () => {
     const [, major, minor] = /hashicorp\/aws",\s*version = "~> (\d+)\.(\d+)"/.exec(versions) ?? [];
     expect(Number(major) * 1000 + Number(minor)).toBeGreaterThanOrEqual(6028);
   });
+  it('agent overrides the http files it extends', () => {
+    const dir = tmp('a');
+    scaffold({ targetDir: dir, name: 'a', template: 'agent', auth: 'api-key' });
+    const read = (f: string, root = dir) => fs.readFileSync(path.join(root, f), 'utf8');
+    expect(read('src/server.ts')).toContain("'delegate'");
+    expect(read('src/routes.ts')).toContain('envIssuer');
+    expect(read('README.md')).toContain('agent template');
+    expect(read('.env.example')).toMatch(/^AUTH_PROVIDER=api-key$/m);
+    expect(read('.env.example')).toMatch(/^# PEERS_JSON=/m);
+    const wag = tmp('w');
+    scaffold({ targetDir: wag, name: 'w', template: 'agent', auth: 'wag' });
+    expect(read('src/auth/index.ts', wag)).toContain("case 'wag'");
+    expect(read('src/server.ts', wag)).toContain("'delegate'");
+  });
   it('rejects unknown templates', () => {
     expect(() => scaffold({ targetDir: tmp('x'), name: 'x', template: 'nope' })).toThrow(/Unknown/);
   });
@@ -114,7 +150,7 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
     run('run', 'lint');
   });
 
-  it.each(['http', 'lambda'])(
+  it.each(['http', 'lambda', 'agent'])(
     '%s template builds with generated API tools',
     { timeout: 300_000 },
     async (template) => {
@@ -150,7 +186,7 @@ describe.skipIf(!process.env.KEYSTONE_E2E)('e2e', () => {
 });
 
 describe('wag and auth options', () => {
-  it('adds WAG auth to the http template only', () => {
+  it('adds WAG auth to the http-based templates only', () => {
     const dir = path.join(tmp(), 'wag-app');
     scaffold({ targetDir: dir, name: 'wag-app', template: 'http', wag: true });
     const index = fs.readFileSync(path.join(dir, 'src/auth/index.ts'), 'utf8');
@@ -165,7 +201,7 @@ describe('wag and auth options', () => {
     expect(pkg.dependencies['tailwag']).toBe(TAILWAG_VERSION);
     expect(() =>
       scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template: 'basic', wag: true }),
-    ).toThrow(/http template/);
+    ).toThrow(/not available/);
   });
 
   it('does not add WAG unless asked', () => {
@@ -201,7 +237,7 @@ describe('wag and auth options', () => {
       scaffold({ targetDir: path.join(tmp(), 'x'), name: 'x', template, auth });
     expect(t('lambda', 'none')).toThrow(/not available/);
     expect(t('basic', 'oidc')).toThrow(/no auth/);
-    expect(t('lambda', 'wag')).toThrow(/http template/);
+    expect(t('lambda', 'wag')).toThrow(/not available/);
     expect(() =>
       scaffold({
         targetDir: path.join(tmp(), 'c'),

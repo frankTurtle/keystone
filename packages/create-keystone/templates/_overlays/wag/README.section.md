@@ -13,6 +13,8 @@ WAG_SCOPES=mcp                              # optional, default "mcp"
 WAG_SIGNING_JWK='{"kty":"EC",...}'          # private ES256 JWK; required unless PUBLIC_URL is loopback
 ```
 
+- Grants with the `oauth-wag+jwt` header (Claude Managed Agents) and `tailwag+jwt` (tailwag's test issuer) are accepted; any other
+  JWT is refused.
 - Only issuers in `WAG_ISSUERS` are trusted, and an admin adds each one once. Narrow further by workspace or agent in
   `src/auth/wag.ts` (`authorizeAgent`).
 - Replay protection is in memory per instance. If you run several instances, give `createWagVerifier` a shared replay store

@@ -45,9 +45,42 @@ server.registerTool('delete_note', { inputSchema }, requireScopes(['notes:write'
 OIDC scopes come from the token's `scope`/`scp` claim. API keys get the scopes you list for them, or
 all of them (`*`) when none are listed. `none` also grants `*`, so scoped tools work in local development.
 
+## Audit: a session ID on every tool call
+
+Every tool call writes one JSON line to stderr with the session ID, the caller's subject and scopes,
+the tool's tags and the policy decision. Arguments are never logged. The server is stateless, so it
+issues its own session ID in the `Mcp-Session-Id` response header and MCP clients send it back on
+later requests; a malformed one gets 400.
+
+Tag tools that read sensitive data or send data out (`src/audit.ts`):
+
+```ts
+server.registerTool('query_table', { inputSchema, _meta: tags('sensitive-read') }, handler);
+server.registerTool('post_webhook', { inputSchema, _meta: tags('egress') }, handler);
+```
+
+An `egress` call after a `sensitive-read` call in the same session is flagged by default
+(`AUDIT_POLICY=flag`), refused with `AUDIT_POLICY=deny`, or ignored with `off`. Write your own
+`Policy` for other rules, and pass a shared `SessionStore` (Redis, DynamoDB) when you run more
+than one instance: the default store is in memory. A client that drops its session ID starts a
+new session, so treat `flag` and `deny` as guardrails against a confused agent, not a hostile one.
+
+## Long-running tools (MCP tasks)
+
+`long_job` in `src/tasks.ts` runs as an
+[MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients
+that support tasks (they poll and can cancel) and as a normal blocking call everywhere else, so you
+write the tool once. It goes through the audit like any other tool, when the task is created
+(a denied call becomes a failed task). Tasks are experimental in the spec and SDK.
+
+Callers only see their own tasks, told apart by identity subject: give each entry in `API_KEYS_JSON`
+its own `subject`. Tasks are kept in memory, so run one instance or swap in a shared `TaskStore`.
+
 ## Layout
 
+- `src/audit.ts`: per-call audit log, tool tags and policy
 - `src/server.ts`: tools, resources and prompts (transport-agnostic)
+- `src/tasks.ts`: the long-running `long_job` example (MCP tasks with a blocking fallback)
 - `src/http.ts`: streamable HTTP handler with auth and discovery metadata
 - `src/auth/`: provider interface and built-in providers
 - `src/config.ts`: typed server settings, validated at startup

@@ -4,6 +4,24 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+Three MCP gaps closed: every tool call carries a session ID and is audited, long-running tools run as MCP tasks with a blocking fallback, and agents can call other agents over plain MCP with workload identity instead of shared keys.
+
+### Added
+
+- Per-call audit in every template (`src/audit.ts`): each tool call is logged as one JSON line with its session ID, caller subject, scopes, tool tags and policy decision (never its arguments). The stateless http and lambda servers issue their own `Mcp-Session-Id` and clients echo it back; stdio uses one ID per process.
+- Tool tags via `_meta: tags('sensitive-read' | 'egress' | ...)`, visible to clients in `tools/list`.
+- Policy hook with a built-in rule that flags (`AUDIT_POLICY=flag`, the default) or denies (`deny`) an egress call after a sensitive read in the same session. Pluggable `Policy` and `SessionStore`; the lambda template adds an `audit_policy` Terraform variable.
+- `basic` and `http` templates: `long_job`, an example long-running tool that runs as an MCP task (2025-11-25 experimental tasks: `tasks/get`, `tasks/result`, `tasks/list`, `tasks/cancel`) on clients that support tasks, and blocks until done on clients that don't. Tasks are scoped to the caller's identity and kept in memory for at most an hour. Not in the `lambda` template, which would need a durable task store. Task tools registered with `registerToolTask` are audited too, when the task is created; a denied call becomes a failed task.
+- `agent` template: an MCP server that is also an MCP client, for agent-to-agent setups over plain MCP. Built on the http template (same BYOA auth), it adds `list_peers` and `delegate` tools that call other MCP servers configured in `PEERS_JSON`. The agent authenticates to each peer with its own token (no token passthrough), callers need a per-peer `delegate:<name>` scope by default, and each peer can allow-list its tools.
+- WAG in the agent template: `--wag` / `--auth wag` now works with `agent` (callers sign in with Workload Authorization Grants), and a peer configured with `"wag": {}` gets a short-lived, peer-restricted token from a grant instead of a static key. The agent can be its own grant issuer (`WAG_GRANT_JWK` + `PUBLIC_URL`: it signs grants and publishes its key at `/.well-known/openid-configuration` and `/jwks.json`, so peers just add its URL to `WAG_ISSUERS`), or take grants from your platform (`WAG_GRANT_COMMAND` or a `grants` function).
+- http template: `src/routes.ts`, a place for public routes that need no auth (the agent uses it for its issuer documents).
+
+### Fixed
+
+- `--wag` projects now accept grants from Claude Managed Agents. Their `typ` header is `oauth-wag+jwt`, and tailwag's default only accepted `tailwag+jwt`, so real Anthropic grants were refused with `invalid_grant`. Both are accepted now; other JWTs are still refused.
+
 ## [0.5.3] - 2026-12-17
 
 ### Security
