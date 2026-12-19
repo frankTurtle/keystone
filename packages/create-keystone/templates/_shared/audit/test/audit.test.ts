@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { InMemoryTaskStore } from '@modelcontextprotocol/sdk/experimental/tasks/stores/in-memory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   auditFromEnv,
@@ -107,6 +108,48 @@ describe('withAudit', () => {
       { type: 'text', text: 'Denied: egress after a sensitive read in this session.' },
     ]);
     expect(records[1]).toMatchObject({ decision: 'deny', outcome: 'denied' });
+  });
+
+  it('audits task tools when the task is created, and fails denied ones', async () => {
+    const records: AuditRecord[] = [];
+    const server = withAudit(
+      new McpServer(
+        { name: 't', version: '0.0.0' },
+        {
+          capabilities: { tasks: { requests: { tools: { call: {} } } } },
+          taskStore: new InMemoryTaskStore(),
+        },
+      ),
+      { policy: egressAfterSensitiveRead('deny'), sink: (r) => records.push(r) },
+    );
+    server.registerTool('read_table', { _meta: tags('sensitive-read') }, ok);
+    server.experimental.tasks.registerToolTask(
+      'export',
+      { _meta: tags('egress'), execution: { taskSupport: 'optional' } },
+      {
+        async createTask({ taskStore }) {
+          const task = await taskStore.createTask({ ttl: 60_000, pollInterval: 10 });
+          await taskStore.storeTaskResult(task.taskId, 'completed', await ok());
+          return { task };
+        },
+        getTask: ({ taskId, taskStore }) => taskStore.getTask(taskId),
+        getTaskResult: async ({ taskId, taskStore }) =>
+          (await taskStore.getTaskResult(taskId)) as CallToolResult,
+      },
+    );
+    const client = await connect(server);
+    expect((await client.callTool({ name: 'export', arguments: {} })).isError).toBeFalsy();
+    await client.callTool({ name: 'read_table', arguments: {} });
+    const res = await client.callTool({ name: 'export', arguments: {} });
+    expect(res.isError).toBe(true);
+    expect(res.content).toEqual([
+      { type: 'text', text: 'Denied: egress after a sensitive read in this session.' },
+    ]);
+    expect(records.map((r) => [r.tool, r.outcome])).toEqual([
+      ['export', 'ok'],
+      ['read_table', 'ok'],
+      ['export', 'denied'],
+    ]);
   });
 
   it('keeps sessions and callers apart', async () => {

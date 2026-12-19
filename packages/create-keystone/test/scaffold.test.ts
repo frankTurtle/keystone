@@ -59,6 +59,7 @@ describe('scaffold', () => {
         'vitest.config.ts',
         'src/audit.ts',
         'test/audit.test.ts',
+        'src/tasks.ts',
       ],
       http: [
         'tsconfig.json',
@@ -67,6 +68,7 @@ describe('scaffold', () => {
         'src/auth/types.ts',
         'src/config.ts',
         'src/audit.ts',
+        'src/tasks.ts',
       ],
       lambda: [
         'tsconfig.json',

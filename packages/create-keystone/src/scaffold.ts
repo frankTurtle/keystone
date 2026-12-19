@@ -8,8 +8,8 @@ export const DEFAULT_DESCRIPTION = 'An MCP server.';
 
 /** Files shared between templates live in `templates/_shared/<layer>` and are copied in first. */
 const SHARED_LAYERS: Record<string, string[]> = {
-  basic: ['base', 'audit'],
-  http: ['base', 'auth', 'audit'],
+  basic: ['base', 'audit', 'tasks'],
+  http: ['base', 'auth', 'audit', 'tasks'],
   lambda: ['base', 'auth', 'audit'],
 };
 

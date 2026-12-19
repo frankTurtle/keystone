@@ -3,14 +3,18 @@ import { z } from 'zod';
 import { withAudit } from './audit.js';
 import { registerApiTools } from './api-tools.js';
 import { identityOf } from './auth/index.js';
+import { ownedTaskStore, registerTaskTools, taskOptions } from './tasks.js';
 
 /**
  * Build the server. Transport-agnostic: http.ts attaches streamable HTTP.
+ * `owner` (the caller's subject) scopes MCP tasks so callers only see their own; that relies on
+ * http.ts building one server per request.
  */
-export function createServer(): McpServer {
+export function createServer(owner: string): McpServer {
+  const tasks = ownedTaskStore(owner);
   // Every tool registered below is audited: session ID, caller, scopes, tags, policy decision.
   // Tag your own tools with `_meta: tags('sensitive-read')` or `_meta: tags('egress')` (see audit.ts).
-  const server = withAudit(new McpServer({ name: '{{name}}', version: '0.1.0' }));
+  const server = withAudit(new McpServer({ name: '{{name}}', version: '0.1.0' }, taskOptions(tasks)));
 
   server.registerTool(
     'echo',
@@ -67,6 +71,7 @@ export function createServer(): McpServer {
   );
 
   registerApiTools(server);
+  registerTaskTools(server, tasks);
 
   return server;
 }

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { RequestTaskStore } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import type { CreateTaskResult } from '@modelcontextprotocol/sdk/experimental/tasks/types.js';
 
 /**
  * Per-call audit: every tool call is stamped with a session ID, the caller's identity and scopes,
@@ -147,19 +149,27 @@ export function auditFromEnv(env: NodeJS.ProcessEnv = process.env): AuditOptions
   };
 }
 
-type Extra = { authInfo?: AuthInfo; sessionId?: string };
-type Handler = (...args: unknown[]) => CallToolResult | Promise<CallToolResult>;
-type Register = (
-  name: string,
-  config: { _meta?: Record<string, unknown> },
-  handler: Handler,
-) => unknown;
+type Extra = { authInfo?: AuthInfo; sessionId?: string; taskStore?: RequestTaskStore };
+type Handler<R> = (...args: unknown[]) => R | Promise<R>;
+type Register<H> = (name: string, config: { _meta?: Record<string, unknown> }, handler: H) => unknown;
+type TaskHandler = { createTask: Handler<CreateTaskResult> };
+
+const denied = (reason: string): CallToolResult => ({
+  isError: true,
+  content: [{ type: 'text', text: `Denied: ${reason}.` }],
+});
+
+const tagsOf = (config: { _meta?: Record<string, unknown> }) => {
+  const raw = config._meta?.[TAGS_META_KEY];
+  return Array.isArray(raw) ? raw.map(String) : [];
+};
 
 let envDefaults: AuditOptions | undefined;
 
 /**
- * Audit every tool registered on `server` with `registerTool` from now on (the deprecated
- * `server.tool()` is not covered). Call it before registering tools.
+ * Audit every tool registered on `server` from now on, with `registerTool` or (for MCP tasks)
+ * `experimental.tasks.registerToolTask`. The deprecated `server.tool()` is not covered.
+ * Call it before registering tools.
  *
  * Without `opts`, settings come from the environment, read once per process so the session store
  * outlives the per-request servers of the HTTP templates.
@@ -173,10 +183,16 @@ export function withAudit(
 ): McpServer {
   const { policy = allowAll, store = memoryStore(), sink = stderrSink } = opts;
   let fallbackSessionId: string | undefined;
-  const register = server.registerTool.bind(server) as Register;
 
+  /** Run one call through the policy and the log. `deny` builds the refusal in the handler's shape. */
   const audited =
-    (tool: string, toolTags: string[], handler: Handler): Handler =>
+    <R>(
+      tool: string,
+      toolTags: string[],
+      handler: Handler<R>,
+      deny: (reason: string, extra: Extra) => R | Promise<R>,
+      outcomeOf: (result: R) => AuditRecord['outcome'],
+    ): Handler<R> =>
     async (...args) => {
       const start = Date.now();
       const extra = (args[args.length - 1] ?? {}) as Extra;
@@ -209,13 +225,13 @@ export function withAudit(
 
       if (decision.action === 'deny') {
         log('denied');
-        return { isError: true, content: [{ type: 'text', text: `Denied: ${decision.reason}.` }] };
+        return deny(decision.reason, extra);
       }
       // Record before running: a read that fails halfway may still have exposed data.
       if (toolTags.length > 0) await store.record(key, toolTags);
       try {
         const result = await handler(...args);
-        log(result.isError ? 'error' : 'ok');
+        log(outcomeOf(result));
         return result;
       } catch (err) {
         log('error');
@@ -223,11 +239,36 @@ export function withAudit(
       }
     };
 
-  const patched: Register = (name, config, handler) => {
-    const raw = config._meta?.[TAGS_META_KEY];
-    const toolTags = Array.isArray(raw) ? raw.map(String) : [];
-    return register(name, config, audited(name, toolTags, handler));
-  };
-  server.registerTool = patched as typeof server.registerTool;
+  const registerTool = server.registerTool.bind(server) as Register<Handler<CallToolResult>>;
+  const patchedTool: Register<Handler<CallToolResult>> = (name, config, handler) =>
+    registerTool(
+      name,
+      config,
+      audited(name, tagsOf(config), handler, denied, (r) => (r.isError ? 'error' : 'ok')),
+    );
+  server.registerTool = patchedTool as typeof server.registerTool;
+
+  // A task tool is audited when the task is created (the tools/call); polls are not tool calls.
+  // The log's duration is the time to start the task, and a denied call becomes a failed task.
+  const tasks = server.experimental?.tasks;
+  if (tasks) {
+    const registerTask = tasks.registerToolTask.bind(tasks) as Register<TaskHandler>;
+    const patchedTask: Register<TaskHandler> = (name, config, handler) =>
+      registerTask(name, config, {
+        ...handler,
+        createTask: audited(
+          name,
+          tagsOf(config),
+          handler.createTask,
+          async (reason, { taskStore }) => {
+            const task = await taskStore!.createTask({ ttl: 10 * 60_000 });
+            await taskStore!.storeTaskResult(task.taskId, 'failed', denied(reason));
+            return { task };
+          },
+          () => 'ok',
+        ),
+      });
+    tasks.registerToolTask = patchedTask as typeof tasks.registerToolTask;
+  }
   return server;
 }

@@ -46,9 +46,17 @@ An `egress` call after a `sensitive-read` call in the same session is flagged by
 (`AUDIT_POLICY=flag`), refused with `AUDIT_POLICY=deny`, or ignored with `off`. `AUDIT_LOG=off`
 stops the log lines. Write your own `Policy` in `src/audit.ts` for other rules.
 
+## Long-running tools (MCP tasks)
+
+`long_job` in `src/tasks.ts` runs as an
+[MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients
+that support tasks (they poll and can cancel) and as a normal blocking call everywhere else, so you
+write the tool once. Tasks are experimental in the spec and SDK.
+
 ## Layout
 
 - `src/audit.ts`: per-call audit log, tool tags and policy
 - `src/server.ts`: tools, resources and prompts (transport-agnostic)
+- `src/tasks.ts`: the long-running `long_job` example (MCP tasks with a blocking fallback)
 - `src/index.ts`: stdio entry point (never write to stdout; use stderr for logs)
 - `test/`: tests that talk to the server through a real MCP client

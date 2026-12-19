@@ -15,7 +15,7 @@ describe('server', () => {
   it('lists tools', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['add', 'echo']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['add', 'echo', 'long_job']);
   });
 
   it('calls add', async () => {
