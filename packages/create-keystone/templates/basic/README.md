@@ -51,7 +51,8 @@ stops the log lines. Write your own `Policy` in `src/audit.ts` for other rules.
 `long_job` in `src/tasks.ts` runs as an
 [MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients
 that support tasks (they poll and can cancel) and as a normal blocking call everywhere else, so you
-write the tool once. Tasks are experimental in the spec and SDK.
+write the tool once. It goes through the audit like any other tool, when the task is created
+(a denied call becomes a failed task). Tasks are experimental in the spec and SDK.
 
 ## Layout
 

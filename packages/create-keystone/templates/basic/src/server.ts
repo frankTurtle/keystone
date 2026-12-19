@@ -11,7 +11,9 @@ export function createServer(owner = 'local'): McpServer {
   const tasks = ownedTaskStore(owner);
   // Every tool registered below is audited: session ID, caller, scopes, tags, policy decision.
   // Tag your own tools with `_meta: tags('sensitive-read')` or `_meta: tags('egress')` (see audit.ts).
-  const server = withAudit(new McpServer({ name: '{{name}}', version: '0.1.0' }, taskOptions(tasks)));
+  const server = withAudit(
+    new McpServer({ name: '{{name}}', version: '0.1.0' }, taskOptions(tasks)),
+  );
 
   server.registerTool(
     'echo',

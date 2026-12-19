@@ -70,7 +70,8 @@ new session, so treat `flag` and `deny` as guardrails against a confused agent, 
 `long_job` in `src/tasks.ts` runs as an
 [MCP task](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) on clients
 that support tasks (they poll and can cancel) and as a normal blocking call everywhere else, so you
-write the tool once. Tasks are experimental in the spec and SDK.
+write the tool once. It goes through the audit like any other tool, when the task is created
+(a denied call becomes a failed task). Tasks are experimental in the spec and SDK.
 
 Callers only see their own tasks, told apart by identity subject: give each entry in `API_KEYS_JSON`
 its own `subject`. Tasks are kept in memory, so run one instance or swap in a shared `TaskStore`.

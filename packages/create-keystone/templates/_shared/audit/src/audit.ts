@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { RequestTaskStore } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { CreateTaskResult } from '@modelcontextprotocol/sdk/experimental/tasks/types.js';
+import type { CreateTaskRequestHandlerExtra } from '@modelcontextprotocol/sdk/experimental/tasks/interfaces.js';
 
 /**
  * Per-call audit: every tool call is stamped with a session ID, the caller's identity and scopes,
@@ -149,9 +149,13 @@ export function auditFromEnv(env: NodeJS.ProcessEnv = process.env): AuditOptions
   };
 }
 
-type Extra = { authInfo?: AuthInfo; sessionId?: string; taskStore?: RequestTaskStore };
+type Extra = { authInfo?: AuthInfo; sessionId?: string };
 type Handler<R> = (...args: unknown[]) => R | Promise<R>;
-type Register<H> = (name: string, config: { _meta?: Record<string, unknown> }, handler: H) => unknown;
+type Register<H> = (
+  name: string,
+  config: { _meta?: Record<string, unknown> },
+  handler: H,
+) => unknown;
 type TaskHandler = { createTask: Handler<CreateTaskResult> };
 
 const denied = (reason: string): CallToolResult => ({
@@ -163,6 +167,9 @@ const tagsOf = (config: { _meta?: Record<string, unknown> }) => {
   const raw = config._meta?.[TAGS_META_KEY];
   return Array.isArray(raw) ? raw.map(String) : [];
 };
+
+/** How long a denied task call's failed task stays readable, unless the client asked otherwise. */
+const DENIED_TASK_TTL_MS = 10 * 60_000;
 
 let envDefaults: AuditOptions | undefined;
 
@@ -190,8 +197,7 @@ export function withAudit(
       tool: string,
       toolTags: string[],
       handler: Handler<R>,
-      deny: (reason: string, extra: Extra) => R | Promise<R>,
-      outcomeOf: (result: R) => AuditRecord['outcome'],
+      deny: (reason: string, extra: unknown) => R | Promise<R>,
     ): Handler<R> =>
     async (...args) => {
       const start = Date.now();
@@ -231,7 +237,7 @@ export function withAudit(
       if (toolTags.length > 0) await store.record(key, toolTags);
       try {
         const result = await handler(...args);
-        log(outcomeOf(result));
+        log((result as { isError?: boolean }).isError ? 'error' : 'ok');
         return result;
       } catch (err) {
         log('error');
@@ -241,32 +247,26 @@ export function withAudit(
 
   const registerTool = server.registerTool.bind(server) as Register<Handler<CallToolResult>>;
   const patchedTool: Register<Handler<CallToolResult>> = (name, config, handler) =>
-    registerTool(
-      name,
-      config,
-      audited(name, tagsOf(config), handler, denied, (r) => (r.isError ? 'error' : 'ok')),
-    );
+    registerTool(name, config, audited(name, tagsOf(config), handler, denied));
   server.registerTool = patchedTool as typeof server.registerTool;
 
   // A task tool is audited when the task is created (the tools/call); polls are not tool calls.
   // The log's duration is the time to start the task, and a denied call becomes a failed task.
+  // `?.` keeps test doubles that only implement registerTool working.
   const tasks = server.experimental?.tasks;
   if (tasks) {
     const registerTask = tasks.registerToolTask.bind(tasks) as Register<TaskHandler>;
     const patchedTask: Register<TaskHandler> = (name, config, handler) =>
       registerTask(name, config, {
         ...handler,
-        createTask: audited(
-          name,
-          tagsOf(config),
-          handler.createTask,
-          async (reason, { taskStore }) => {
-            const task = await taskStore!.createTask({ ttl: 10 * 60_000 });
-            await taskStore!.storeTaskResult(task.taskId, 'failed', denied(reason));
-            return { task };
-          },
-          () => 'ok',
-        ),
+        createTask: audited(name, tagsOf(config), handler.createTask, async (reason, extra) => {
+          const { taskStore, taskRequestedTtl } = extra as CreateTaskRequestHandlerExtra;
+          const task = await taskStore.createTask({
+            ttl: taskRequestedTtl ?? DENIED_TASK_TTL_MS,
+          });
+          await taskStore.storeTaskResult(task.taskId, 'failed', denied(reason));
+          return { task };
+        }),
       });
     tasks.registerToolTask = patchedTask as typeof tasks.registerToolTask;
   }
