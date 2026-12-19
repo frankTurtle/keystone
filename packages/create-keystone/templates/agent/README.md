@@ -58,25 +58,42 @@ can use the SDK's `StdioClientTransport` in `withPeer`.
 
 ## Workload Authorization Grants (WAG) to peers
 
-Instead of a static `token`, give a peer `"wag": {}`. The agent then gets a grant that names it
-(from your workload identity provider), trades it at the peer's token endpoint for a short-lived
-token limited to that peer's MCP URL, and reuses that token until shortly before it expires. No
-shared secret per peer. Peers scaffolded with `--wag` (http or agent templates) accept these.
+Instead of a static `token`, give a peer `"wag": {}`. The agent then signs a grant that names it,
+trades it at the peer's token endpoint for a short-lived token limited to that peer's MCP URL, and
+reuses that token until shortly before it expires. No secret is shared between the two. Peers
+scaffolded with `--wag` (http or agent templates) accept these.
 
-Where the grant comes from depends on your platform. `WAG_GRANT_COMMAND` runs a command that prints
-one; for anything else, pass your own `GrantSource` (see `src/peer-wag.ts`) as `grants` to `createServer` in `src/server.ts`. The
-grant's audience is the issuer the peer advertises, which must be on the peer's own origin.
-
-Try it on one machine with [tailwag](https://github.com/frankTurtle/tailwag)'s test issuer:
+**The agent is its own issuer.** Give it a signing key and its public URL, and it signs its own
+grants and publishes the public key at `/.well-known/openid-configuration` and `/jwks.json`, the way
+an identity provider does. Each peer trusts it by listing that URL in its `WAG_ISSUERS`, once.
 
 ```bash
-npx tailwag issuer                       # terminal 1: a local workload identity provider
-# terminal 2: a peer that trusts it (scaffolded with --wag)
-AUTH_PROVIDER=wag PUBLIC_URL=http://127.0.0.1:4000 WAG_ISSUERS=http://localhost:4455 \
+# A private ES256 key for this agent (keep it secret, like any key)
+node -e "import('jose').then(async (j) => console.log(JSON.stringify(await j.exportJWK((await j.generateKeyPair('ES256', { extractable: true })).privateKey))))"
+
+WAG_GRANT_JWK='{"kty":"EC","crv":"P-256",...}'   # the key from above
+PUBLIC_URL=https://planner.example.com           # peers fetch the public key from here
+WAG_AGENT_SUB=agent:planner                      # optional: who the grants name
+PEERS_JSON='[{"name":"notes","url":"https://notes.example.com/mcp","wag":{}}]'
+```
+
+On the peer (scaffolded with `--wag`): `WAG_ISSUERS=https://planner.example.com`. Narrow it further
+to this agent's subject in the peer's `src/auth/wag.ts` (`authorizeAgent`).
+
+If your platform already gives your workload grants, use those instead: `WAG_GRANT_COMMAND` runs a
+command that prints one (`{aud}`, `{resource}` and `{scope}` are filled in), or pass your own
+`GrantSource` (see `src/peer-wag.ts`) as `grants` to `createServer` in `src/server.ts`. Either way,
+the grant's audience is the issuer the peer advertises, which must be on the peer's own origin.
+
+Try it on one machine, with two projects scaffolded with `--template agent --wag`:
+
+```bash
+# terminal 1: the peer, trusting the agent below
+AUTH_PROVIDER=wag PUBLIC_URL=http://localhost:4000 WAG_ISSUERS=http://localhost:3000 \
   WAG_ALLOW_LOCALHOST_ISSUER=1 PORT=4000 npm start
-# terminal 3: this agent, delegating to it with WAG
-WAG_GRANT_COMMAND='npx tailwag mint --aud {aud}' \
-  PEERS_JSON='[{"name":"helper","url":"http://127.0.0.1:4000/mcp","wag":{},"scopes":[]}]' npm start
+# terminal 2: this agent, delegating to it with its own grants
+PUBLIC_URL=http://localhost:3000 WAG_GRANT_JWK='...' \
+  PEERS_JSON='[{"name":"helper","url":"http://localhost:4000/mcp","wag":{},"scopes":[]}]' npm start
 ```
 
 ## Authentication (bring your own)
@@ -94,6 +111,8 @@ decide which peers a caller can see and use.
 - `src/server.ts`: the agent's tools (`list_peers`, `delegate`); reads `PEERS_JSON` at startup
 - `src/peers.ts`: peer config, the MCP client, and `callPeerTool`
 - `src/peer-wag.ts`: outbound WAG: grant source, token exchange and token cache
+- `src/wag-issuer.ts`: this agent as its own grant issuer (signing, discovery and JWKS)
+- `src/routes.ts`: public routes served without auth (the issuer's discovery documents)
 - `src/http.ts`: streamable HTTP handler with auth and discovery metadata
 - `src/auth/`: provider interface and built-in providers
 - `test/`: tests with a real peer over HTTP

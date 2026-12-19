@@ -86,6 +86,7 @@ describe('scaffold', () => {
         'src/http.ts',
         'test/http.test.ts',
         'src/peers.ts',
+        'src/routes.ts',
         'test/agent.test.ts',
       ],
     };
@@ -118,6 +119,7 @@ describe('scaffold', () => {
     scaffold({ targetDir: dir, name: 'a', template: 'agent', auth: 'api-key' });
     const read = (f: string, root = dir) => fs.readFileSync(path.join(root, f), 'utf8');
     expect(read('src/server.ts')).toContain("'delegate'");
+    expect(read('src/routes.ts')).toContain('envIssuer');
     expect(read('README.md')).toContain('agent template');
     expect(read('.env.example')).toMatch(/^AUTH_PROVIDER=api-key$/m);
     expect(read('.env.example')).toMatch(/^# PEERS_JSON=/m);

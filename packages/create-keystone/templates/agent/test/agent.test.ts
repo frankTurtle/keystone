@@ -1,11 +1,20 @@
+import { createServer as createNodeServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import {
+  createRemoteJWKSet,
+  decodeProtectedHeader,
+  exportJWK,
+  generateKeyPair,
+  jwtVerify,
+} from 'jose';
 import { AuthError, apiKeyAuth, type AuthProvider } from '../src/auth/index.js';
 import { createHttpServer } from '../src/http.js';
 import { grantCommandFromEnv, type GrantSource } from '../src/peer-wag.js';
+import { grantIssuerFromEnv } from '../src/wag-issuer.js';
 import { peersFromEnv, type Peer } from '../src/peers.js';
 import { createServer } from '../src/server.js';
 
@@ -168,6 +177,57 @@ describe('wag peers', () => {
       await source?.({ audience: 'https://peer.test', resource: 'https://peer.test/mcp' }),
     ).toBe('grant-for https://peer.test');
     expect(grantCommandFromEnv({})).toBeUndefined();
+  });
+});
+
+describe('own grant issuer', () => {
+  async function startIssuer() {
+    const { privateKey } = await generateKeyPair('ES256', { extractable: true });
+    const jwk = JSON.stringify(await exportJWK(privateKey));
+    const server = createNodeServer();
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    closers.push(() => server.close());
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const issuer = grantIssuerFromEnv({
+      WAG_GRANT_JWK: jwk,
+      PUBLIC_URL: base,
+      WAG_AGENT_SUB: 'agent:test',
+    })!;
+    server.on('request', (req, res) => {
+      void issuer.routes(req, res, new URL(req.url ?? '/', base)).then((handled) => {
+        if (!handled) res.writeHead(404).end();
+      });
+    });
+    return { base, issuer };
+  }
+
+  it('signs grants that verify against the key it publishes', async () => {
+    const { base, issuer } = await startIssuer();
+    const request = { audience: 'https://peer.test', resource: 'https://peer.test/mcp' };
+    const grant = await issuer.grants(request);
+    const discovery = await (await fetch(`${base}/.well-known/openid-configuration`)).json();
+    expect(discovery).toEqual({ issuer: base, jwks_uri: `${base}/jwks.json` });
+    const keys = createRemoteJWKSet(new URL(discovery.jwks_uri));
+    const { payload } = await jwtVerify(grant, keys, {
+      issuer: base,
+      audience: 'https://peer.test',
+    });
+    expect(payload.sub).toBe('agent:test');
+    expect(payload.exp! - payload.iat!).toBeLessThanOrEqual(60);
+    expect(decodeProtectedHeader(grant).typ).toBe('tailwag+jwt');
+    // Single-use: every grant gets its own jti.
+    const again = await issuer.grants(request);
+    expect((await jwtVerify(again, keys)).payload.jti).not.toBe(payload.jti);
+    const jwks = await (await fetch(`${base}/jwks.json`)).json();
+    expect(jwks.keys[0].d).toBeUndefined();
+  });
+
+  it('is off without WAG_GRANT_JWK and refuses bad config', () => {
+    expect(grantIssuerFromEnv({})).toBeUndefined();
+    expect(() => grantIssuerFromEnv({ WAG_GRANT_JWK: '{}' })).toThrow(/PUBLIC_URL/);
+    expect(() =>
+      grantIssuerFromEnv({ WAG_GRANT_JWK: '{"kty":"RSA"}', PUBLIC_URL: 'https://a.test' }),
+    ).toThrow(/ES256/);
   });
 });
 

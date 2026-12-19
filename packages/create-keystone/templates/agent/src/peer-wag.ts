@@ -70,7 +70,8 @@ export function dropWagToken(resource: string): void {
 }
 
 async function exchange(resource: string, grants: GrantSource | undefined, scope?: string) {
-  if (!grants) throw new Error('WAG peers need WAG_GRANT_COMMAND or a grants option.');
+  if (!grants)
+    throw new Error('WAG peers need WAG_GRANT_JWK, WAG_GRANT_COMMAND or a grants option.');
   const { origin } = new URL(resource);
   const meta = await getJson(`${origin}/.well-known/oauth-authorization-server`);
   const issuer = String(meta.issuer ?? '');

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { registerApiTools } from './api-tools.js';
 import { hasScopes, identityOf } from './auth/index.js';
 import { grantCommandFromEnv, type GrantSource } from './peer-wag.js';
+import { envIssuer } from './wag-issuer.js';
 import {
   allowsTool,
   callPeerTool,
@@ -27,21 +28,24 @@ export interface AgentOptions {
   peers?: Peer[];
   /** Per-call timeout for peers, in ms. Default: PEER_TIMEOUT_MS or 30000. */
   timeout?: number;
-  /** Where grants come from, for peers with `wag`. Default: WAG_GRANT_COMMAND. */
+  /**
+   * Where grants come from, for peers with `wag`. Default: WAG_GRANT_COMMAND, else this agent's own
+   * issuer (WAG_GRANT_JWK).
+   */
   grants?: GrantSource;
 }
+
+// Read once, at startup: http.ts builds a server per request, and a bad PEERS_JSON should stop the
+// process before it serves anything.
+const envPeers = peersFromEnv();
+const envTimeout = peerTimeoutFromEnv();
+const envGrants = grantCommandFromEnv() ?? envIssuer?.grants;
 
 /**
  * An MCP server that is also an MCP client: callers reach other agents (any MCP server) through it,
  * with this server's auth in front and its own credentials behind. Transport-agnostic: http.ts
  * attaches streamable HTTP.
  */
-// Read once, at startup: http.ts builds a server per request, and a bad PEERS_JSON should stop the
-// process before it serves anything.
-const envPeers = peersFromEnv();
-const envTimeout = peerTimeoutFromEnv();
-const envGrants = grantCommandFromEnv();
-
 export function createServer({
   peers = envPeers,
   timeout = envTimeout,
