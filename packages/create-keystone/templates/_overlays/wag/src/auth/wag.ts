@@ -1,5 +1,5 @@
 import { SignJWT, generateKeyPair, importJWK, jwtVerify, type JWK } from 'jose';
-import { createWagVerifier, wagMetadata } from 'tailwag';
+import { WAG_JWT_TYP, createWagVerifier, wagMetadata } from 'tailwag';
 import { wagTokenEndpoint } from 'tailwag/express';
 import { AuthError, type AuthProvider } from './types.js';
 
@@ -44,6 +44,9 @@ export function wagAuth(opts: WagAuthOptions): AuthProvider {
 
   const verifier = createWagVerifier({
     issuer,
+    // Grant typs: Claude Managed Agents send oauth-wag+jwt; tailwag's test issuer sends tailwag+jwt.
+    // Any other JWT (an ID or access token) is refused.
+    acceptedTyps: ['oauth-wag+jwt', WAG_JWT_TYP],
     registrations: opts.issuers.map((url, i) => ({ id: `issuer-${i + 1}`, issuer: url })),
     // Only this server's own /mcp resource may be requested.
     authorizeResource: ({ resource: requested }) => requested === resource,

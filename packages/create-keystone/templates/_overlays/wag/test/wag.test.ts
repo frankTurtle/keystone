@@ -54,6 +54,19 @@ describe('wag auth', () => {
     expect((await client.listTools()).tools.length).toBeGreaterThan(0);
   });
 
+  it('accepts grants in the format Claude Managed Agents send', async () => {
+    const { issuer, token } = await start();
+    // Header typ and claims from Anthropic's "Accept workload authorization grants" guide.
+    const grant = await issuer.mint({
+      aud: [PUBLIC_URL],
+      header: { typ: 'oauth-wag+jwt' },
+      claims: { platform: 'managed_agents', tenant: 'org_test' },
+    });
+    expect((await token(grant)).status).toBe(200);
+    const idToken = await issuer.mint({ aud: PUBLIC_URL, header: { typ: 'JWT' } });
+    expect((await token(idToken)).status).toBe(400);
+  });
+
   it('rejects broken grants, other resources and unauthenticated MCP calls', async () => {
     const { base, issuer, token } = await start();
     for (const broken of [{ expired: true }, { badTyp: true }, { algNone: true }, { hs256: true }] as const) {
