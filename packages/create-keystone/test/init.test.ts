@@ -116,7 +116,7 @@ describe('initFromApi', () => {
     const dir = path.join(tmp(), 'basic');
     scaffold({ targetDir: dir, name: 'basic' });
     await expect(initFromApi({ dir, source: write('s.json', '{}') })).rejects.toThrow(
-      /http or lambda/,
+      /http, lambda or agent/,
     );
   });
 });

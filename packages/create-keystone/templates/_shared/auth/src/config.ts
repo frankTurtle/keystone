@@ -24,11 +24,16 @@ const serverSchema = originsSchema.extend({
   ALLOW_INSECURE_NONE: z.string().optional(),
 });
 
-function parse<T extends z.ZodTypeAny>(schema: T, env: NodeJS.ProcessEnv): z.infer<T> {
-  const parsed = schema.safeParse(env);
+/** Validate `value` against `schema`, or throw one error that lists every problem. */
+export function parse<T extends z.ZodTypeAny>(
+  schema: T,
+  value: unknown,
+  label = 'configuration',
+): z.infer<T> {
+  const parsed = schema.safeParse(value);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
-    throw new Error(`Invalid configuration:\n  ${problems.join('\n  ')}`);
+    throw new Error(`Invalid ${label}:\n  ${problems.join('\n  ')}`);
   }
   return parsed.data;
 }

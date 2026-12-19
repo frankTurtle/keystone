@@ -31,7 +31,7 @@ Options:
         .filter(([, v]) => v.length)
         .map(([t, v]) => `${t} ${v.join('|')}`)
         .join(', ')}
-      --wag               Add Workload Authorization Grant (WAG) auth (http template; uses tailwag, beta)
+      --wag               Add Workload Authorization Grant (WAG) auth (http and agent templates; uses tailwag, beta)
       --guardrails        Add Rollcage CI guardrails (PR risk gate, agent policy, secrets guard)
       --owner <login>     GitHub owner for the new repo (used by --guardrails)
   -y, --yes               Accept defaults, no prompts

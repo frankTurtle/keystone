@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const TEMPLATES = ['basic', 'http', 'lambda'];
+export const TEMPLATES = ['basic', 'http', 'lambda', 'agent'];
 export const DEFAULT_TEMPLATE = 'basic';
 export const DEFAULT_DESCRIPTION = 'An MCP server.';
 
@@ -13,12 +13,21 @@ const SHARED_LAYERS: Record<string, string[]> = {
   lambda: ['base', 'auth', 'audit'],
 };
 
+/**
+ * Templates built on another one: they get its shared layers, then its files, then their own on top.
+ * A file named `<file>.append` is appended to `<file>` instead of replacing it.
+ */
+const EXTENDS: Record<string, string> = {
+  agent: 'http',
+};
+
 /** Auth providers each template can be scaffolded with (`--auth`). The first is the template's default. */
 export const AUTH_BY_TEMPLATE: Record<string, string[]> = {
   basic: [],
   http: ['none', 'api-key', 'oidc', 'wag'],
   // A public Function URL must never run without auth, so Lambda has no 'none'.
   lambda: ['oidc', 'api-key'],
+  agent: ['none', 'api-key', 'oidc', 'wag'],
 };
 
 /** Example Terraform variables for each Lambda provider; fills `{{auth_vars}}` in terraform.tfvars.example. */
@@ -34,7 +43,7 @@ export interface ScaffoldOptions {
   name: string;
   description?: string;
   template?: string;
-  /** Add Workload Authorization Grant (WAG) auth, via the `tailwag` package. http template only. */
+  /** Add Workload Authorization Grant (WAG) auth, via the `tailwag` package (http and agent templates). */
   wag?: boolean;
   /** Default auth provider to configure (see AUTH_BY_TEMPLATE). `wag` implies the WAG overlay. */
   auth?: string;
@@ -67,6 +76,11 @@ function copyDir(src: string, dest: string, vars: Record<string, string>) {
     const to = path.join(dest, RENAMES[entry.name] ?? entry.name);
     if (entry.isDirectory()) {
       copyDir(from, to, vars);
+    } else if (to.endsWith('.append')) {
+      fs.appendFileSync(
+        to.slice(0, -'.append'.length),
+        render(fs.readFileSync(from, 'utf8'), vars),
+      );
     } else {
       fs.writeFileSync(to, render(fs.readFileSync(from, 'utf8'), vars));
     }
@@ -89,8 +103,6 @@ export function scaffold(opts: ScaffoldOptions): void {
     throw new Error(`--wag conflicts with --auth ${opts.auth}.`);
   const auth = opts.auth ?? (opts.wag ? 'wag' : undefined);
   const wag = auth === 'wag';
-  if (wag && template !== 'http')
-    throw new Error('--wag is only available with the http template.');
   if (auth && !AUTH_BY_TEMPLATE[template].includes(auth)) {
     const choices = AUTH_BY_TEMPLATE[template].join(', ') || 'none (this template has no auth)';
     throw new Error(
@@ -104,9 +116,11 @@ export function scaffold(opts: ScaffoldOptions): void {
     auth: provider,
     auth_vars: AUTH_VARS[provider] ?? '',
   };
-  for (const layer of SHARED_LAYERS[template]) {
+  const base = EXTENDS[template];
+  for (const layer of SHARED_LAYERS[base ?? template]) {
     copyDir(path.join(templatesRoot, '_shared', layer), dest, vars);
   }
+  if (base) copyDir(path.join(templatesRoot, base), dest, vars);
   copyDir(path.join(templatesRoot, template), dest, vars);
   if (wag) applyWagOverlay(dest);
 }
@@ -114,7 +128,7 @@ export function scaffold(opts: ScaffoldOptions): void {
 /** Pinned so generated projects are reproducible. tailwag is an individual-draft implementation (beta). */
 export const TAILWAG_VERSION = '^0.1.3';
 
-/** Adds WAG auth to a scaffolded http project: new provider files, one switch case, one dependency. */
+/** Adds WAG auth to a scaffolded http (or http-based) project: new provider files, one switch case, one dependency. */
 function applyWagOverlay(dest: string): void {
   const overlay = path.join(templatesRoot, '_overlays', 'wag');
   copyDir(path.join(overlay, 'src'), path.join(dest, 'src'), {});

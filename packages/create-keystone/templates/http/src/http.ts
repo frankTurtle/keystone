@@ -2,6 +2,7 @@ import { createServer as createNodeServer, type IncomingMessage, type ServerResp
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { authInfoFor, sessionIdFor } from './audit.js';
 import { AuthError, type AuthProvider } from './auth/index.js';
+import { handlePublicRoute } from './routes.js';
 import { createServer } from './server.js';
 
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -45,8 +46,10 @@ export function createHttpServer({ auth, publicUrl, allowedOrigins = [] }: HttpO
       });
     }
 
-    // Provider routes (for example an OAuth token endpoint) run before the /mcp Origin and Host checks below.
+    // Provider routes (for example an OAuth token endpoint), then public routes (src/routes.ts), run
+    // before the /mcp Origin and Host checks below.
     if (await auth.handleRequest?.(req, res, url)) return;
+    if (await handlePublicRoute(req, res, url)) return;
 
     if (url.pathname !== '/mcp') return send(res, 404, { error: 'Not found.' });
 
